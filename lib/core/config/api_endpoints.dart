@@ -17,6 +17,10 @@ abstract final class ApiEndpoints {
   static const String refresh = '/auth/refresh';
   static const String logout = '/auth/logout';
   static const String me = '/auth/me';
+  static const String changePassword = '/auth/change-password';
+  static const String forgotPassword = '/auth/forgot-password';
+  static const String verifyOtp = '/auth/verify-otp';
+  static const String resetPassword = '/auth/reset-password';
 
   // ---------------------------------------------------------------------------
   // Books — app-api/src/books/books.controller.ts
@@ -62,6 +66,9 @@ abstract final class ApiEndpoints {
   // The signed-in owner's own `users` row (no password).
   // ---------------------------------------------------------------------------
   static const String profile = '/profile';
+
+  /// PUT (multipart `logo`) sets the invoice logo; DELETE removes it.
+  static const String profileLogo = '/profile/logo';
 
   // ---------------------------------------------------------------------------
   // Dashboard — app-api/src/dashboard/dashboard.controller.ts

@@ -5,12 +5,15 @@ import 'package:provider/provider.dart';
 import 'package:bookslane_app/core/config/config.dart';
 import 'package:bookslane_app/core/device/device_identity.dart';
 import 'package:bookslane_app/core/network/api_client.dart';
+import 'package:bookslane_app/core/network/upgrade_required_notifier.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:bookslane_app/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:bookslane_app/features/auth/domain/repositories/auth_repository.dart';
 import 'package:bookslane_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:bookslane_app/features/auth/presentation/widgets/auth_gate.dart';
+import 'package:bookslane_app/features/auth/presentation/widgets/auth_navigator_listener.dart';
+import 'package:bookslane_app/features/update/presentation/upgrade_gate.dart';
 import 'package:bookslane_app/features/books/data/datasources/books_remote_datasource.dart';
 import 'package:bookslane_app/features/books/data/repositories/books_repository_impl.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
@@ -19,6 +22,7 @@ import 'package:bookslane_app/features/dashboard/domain/dashboard_summary.dart';
 import 'package:bookslane_app/features/orders/data/datasources/orders_remote_datasource.dart';
 import 'package:bookslane_app/features/orders/data/repositories/orders_repository_impl.dart';
 import 'package:bookslane_app/features/orders/domain/repositories/orders_repository.dart';
+import 'package:bookslane_app/features/invoice/data/invoice_service.dart';
 import 'package:bookslane_app/features/profile/data/profile_repository_impl.dart';
 import 'package:bookslane_app/features/profile/domain/repositories/profile_repository.dart';
 import 'package:bookslane_app/features/products/data/datasources/products_remote_datasource.dart';
@@ -55,12 +59,15 @@ class BooksLane extends StatefulWidget {
 
 class _BooksLaneState extends State<BooksLane> {
   late final AuthProvider _authProvider;
+  final _upgradeRequired = UpgradeRequiredNotifier();
+  final _navigatorKey = GlobalKey<NavigatorState>();
   late final ApiClient _apiClient;
   late final ProductsRepository _productsRepository;
   late final BooksRepository _booksRepository;
   late final ShopRepository _shopRepository;
   late final OrdersRepository _ordersRepository;
   late final ProfileRepository _profileRepository;
+  late final InvoiceService _invoiceService;
   late final DashboardRepository _dashboardRepository;
 
   @override
@@ -75,12 +82,14 @@ class _BooksLaneState extends State<BooksLane> {
     // user happened to be.
     _apiClient = ApiClient(
       device: widget.device,
-      onSessionExpired: () => _authProvider.onSessionExpired(),
+      onSessionExpired: (code) => _authProvider.onSessionExpired(code),
+      onUpgradeRequired: _upgradeRequired.report,
     );
 
     final AuthRepository repository = AuthRepositoryImpl(
       remoteDataSource: AuthRemoteDataSource(apiClient: _apiClient),
       tokenStorage: _apiClient.storage,
+      device: widget.device,
     );
 
     // Shares the one ApiClient, so products ride the same bearer token and
@@ -102,6 +111,7 @@ class _BooksLaneState extends State<BooksLane> {
     );
 
     _profileRepository = ProfileRepositoryImpl(apiClient: _apiClient);
+    _invoiceService = DeviceInvoiceService(profiles: _profileRepository);
 
     _dashboardRepository = DashboardRepositoryImpl(apiClient: _apiClient);
 
@@ -113,6 +123,7 @@ class _BooksLaneState extends State<BooksLane> {
   @override
   void dispose() {
     _authProvider.dispose();
+    _upgradeRequired.dispose();
     super.dispose();
   }
 
@@ -121,14 +132,19 @@ class _BooksLaneState extends State<BooksLane> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<AuthProvider>.value(value: _authProvider),
+        ChangeNotifierProvider<UpgradeRequiredNotifier>.value(
+          value: _upgradeRequired,
+        ),
         Provider<ProductsRepository>.value(value: _productsRepository),
         Provider<BooksRepository>.value(value: _booksRepository),
         Provider<ShopRepository>.value(value: _shopRepository),
         Provider<OrdersRepository>.value(value: _ordersRepository),
         Provider<ProfileRepository>.value(value: _profileRepository),
+        Provider<InvoiceService>.value(value: _invoiceService),
         Provider<DashboardRepository>.value(value: _dashboardRepository),
       ],
       child: MaterialApp(
+        navigatorKey: _navigatorKey,
         title: AppConstants.appName,
         debugShowCheckedModeBanner: false,
         // Every colour, type style, radius and motion token lives in
@@ -136,8 +152,14 @@ class _BooksLaneState extends State<BooksLane> {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: ThemeMode.light,
-        // Not a fixed home screen: the gate derives it from the auth status.
-        home: const AuthGate(),
+        // Pops pushed screens when the user is signed out from anywhere.
+        builder: (context, child) => AuthNavigatorListener(
+          navigatorKey: _navigatorKey,
+          child: child ?? const SizedBox.shrink(),
+        ),
+        // Not a fixed home screen: the gate derives it from the auth status;
+        // above it, a build the server refuses sees only the update page.
+        home: const UpgradeGate(child: AuthGate()),
       ),
     );
   }

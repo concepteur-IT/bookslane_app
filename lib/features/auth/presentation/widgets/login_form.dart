@@ -15,6 +15,7 @@ class LoginForm extends StatefulWidget {
     this.onSubmit,
     this.onForgotPassword,
     this.isSubmitting = false,
+    this.initialEmail,
     // this.onCreateAccount,
   });
 
@@ -26,6 +27,10 @@ class LoginForm extends StatefulWidget {
 
   /// While true the button shows a spinner and stops accepting taps.
   final bool isSubmitting;
+
+  /// Prefilled when the session was ended on the user, so they only retype the
+  /// password. Null on a fresh start or after a deliberate sign-out.
+  final String? initialEmail;
   // final VoidCallback? onCreateAccount;
 
   @override
@@ -34,7 +39,9 @@ class LoginForm extends StatefulWidget {
 
 class _LoginFormState extends State<LoginForm> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  late final _emailController = TextEditingController(
+    text: widget.initialEmail,
+  );
   final _passwordController = TextEditingController();
   final _passwordFocusNode = FocusNode();
 

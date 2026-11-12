@@ -1,6 +1,9 @@
 import 'package:dio/dio.dart';
 
+import 'package:bookslane_app/core/device/device_identity.dart';
+import 'package:bookslane_app/core/network/auth_error_codes.dart';
 import 'package:bookslane_app/core/storage/token_storage.dart';
+import 'package:bookslane_app/features/auth/domain/session_end_message.dart';
 import 'package:bookslane_app/features/auth/data/datasources/auth_remote_datasource.dart';
 import 'package:bookslane_app/features/auth/data/models/login_request.dart';
 import 'package:bookslane_app/features/auth/domain/entities/auth_failure.dart';
@@ -16,16 +19,20 @@ class AuthRepositoryImpl implements AuthRepository {
   const AuthRepositoryImpl({
     required this.remoteDataSource,
     required this.tokenStorage,
+    this.device,
   });
 
   final AuthRemoteDataSource remoteDataSource;
   final TokenStorage tokenStorage;
 
+  /// Who is signing in; sent with the login so the API can enforce one device.
+  final DeviceIdentity? device;
+
   @override
   Future<User> login({required String email, required String password}) async {
     try {
       final response = await remoteDataSource.login(
-        LoginRequest(email: email, password: password),
+        LoginRequest(email: email, password: password, device: device),
       );
 
       // Persist before returning: without this the sign-in "succeeds" and
@@ -39,6 +46,56 @@ class AuthRepositoryImpl implements AuthRepository {
       return response.user.toEntity();
     } on DioException catch (error) {
       throw _mapDioError(error, on401: 'Incorrect email or password.');
+    } on FormatException {
+      throw const AuthFailure(
+        'The server sent something unexpected. Please try again.',
+        kind: AuthFailureKind.server,
+      );
+    }
+  }
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      await remoteDataSource.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+    } on DioException catch (error) {
+      // The API answers 400 for a wrong current password / weak new one, with
+      // a message written for people — _mapDioError passes it through.
+      throw _mapDioError(error, on401: 'Your session has expired.');
+    }
+  }
+
+  @override
+  Future<void> requestPasswordReset(String email) =>
+      _guard(() => remoteDataSource.forgotPassword(email));
+
+  @override
+  Future<String> verifyResetOtp({required String email, required String otp}) =>
+      _guard(() => remoteDataSource.verifyOtp(email: email, otp: otp));
+
+  @override
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) => _guard(
+    () => remoteDataSource.resetPassword(
+      resetToken: resetToken,
+      newPassword: newPassword,
+    ),
+  );
+
+  /// Runs a signed-out call, turning transport errors into [AuthFailure].
+  Future<T> _guard<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on DioException catch (error) {
+      throw _mapDioError(error, on401: 'Your request could not be verified.');
     } on FormatException {
       throw const AuthFailure(
         'The server sent something unexpected. Please try again.',
@@ -108,6 +165,19 @@ class AuthRepositoryImpl implements AuthRepository {
         );
       case DioExceptionType.badResponse:
         final status = error.response?.statusCode;
+        final code = _errorCode(error.response?.data);
+        if (status == 426 || code == AuthErrorCode.upgradeRequired) {
+          return const AuthFailure(
+            'Please update Bookslane to continue.',
+            kind: AuthFailureKind.upgradeRequired,
+          );
+        }
+        if (code == AuthErrorCode.roleNotAllowed) {
+          return AuthFailure(
+            sessionEndMessage(code),
+            kind: AuthFailureKind.roleNotAllowed,
+          );
+        }
         if (status == 401) {
           return AuthFailure(on401, kind: AuthFailureKind.invalidCredentials);
         }
@@ -116,13 +186,21 @@ class AuthRepositoryImpl implements AuthRepository {
           return AuthFailure(
             message ?? 'Something went wrong on our side. Please try again.',
             kind: AuthFailureKind.server,
+            code: code,
           );
         }
         return AuthFailure(
           message ?? 'That request could not be completed.',
           kind: AuthFailureKind.server,
+          code: code,
         );
     }
+  }
+
+  String? _errorCode(Object? body) {
+    if (body is! Map) return null;
+    final code = body['errorCode'];
+    return code is String ? code : null;
   }
 
   /// NestJS puts validation problems in `message`, as a string or a list.

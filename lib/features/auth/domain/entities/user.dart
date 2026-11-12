@@ -3,7 +3,12 @@
 /// Domain layer: no JSON, no Dio, no imports from `data/`. Anything that knows
 /// about wire formats belongs in `data/models/`.
 class User {
-  const User({required this.id, required this.email, this.name});
+  const User({
+    required this.id,
+    required this.email,
+    this.name,
+    this.mustChangePassword = false,
+  });
 
   /// Always held as a [String].
   ///
@@ -19,6 +24,11 @@ class User {
   /// app-api's `AppUserDto` carries only `id` and `email`, so this is often
   /// absent. Use [displayName] when you need something to show.
   final String? name;
+
+  /// True while the password is one somebody else chose (handed out by the
+  /// thinkerslane admin). The app makes the user pick their own before anything
+  /// else.
+  final bool mustChangePassword;
 
   /// Safe to put on screen: the name when there is one, otherwise the email.
   String get displayName => (name != null && name!.isNotEmpty) ? name! : email;
@@ -41,10 +51,16 @@ class User {
     throw FormatException('Unsupported user id: ${raw.runtimeType} ($raw)');
   }
 
-  User copyWith({String? id, String? email, String? name}) => User(
+  User copyWith({
+    String? id,
+    String? email,
+    String? name,
+    bool? mustChangePassword,
+  }) => User(
     id: id ?? this.id,
     email: email ?? this.email,
     name: name ?? this.name,
+    mustChangePassword: mustChangePassword ?? this.mustChangePassword,
   );
 
   @override
@@ -53,10 +69,11 @@ class User {
       other is User &&
           other.id == id &&
           other.email == email &&
-          other.name == name;
+          other.name == name &&
+          other.mustChangePassword == mustChangePassword;
 
   @override
-  int get hashCode => Object.hash(id, email, name);
+  int get hashCode => Object.hash(id, email, name, mustChangePassword);
 
   @override
   String toString() => 'User(id: $id, email: $email, name: $name)';

@@ -15,6 +15,27 @@ abstract interface class AuthRepository {
   /// rather than returned: nothing above this layer should be handling tokens.
   Future<User> login({required String email, required String password});
 
+  /// Changes the signed-in user's password. The session stays valid.
+  ///
+  /// Throws [AuthFailure] with a ready-to-show message (wrong current
+  /// password, weak new password, offline…).
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  });
+
+  /// Forgot password, step 1: emails a 6-digit code (valid 10 minutes).
+  Future<void> requestPasswordReset(String email);
+
+  /// Step 2: checks the code; returns a one-time token for [resetPassword].
+  Future<String> verifyResetOtp({required String email, required String otp});
+
+  /// Step 3: sets the new password. The account is signed out everywhere.
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  });
+
   /// Ends the session.
   ///
   /// Tells the API first, then clears the local tokens — and clears them even

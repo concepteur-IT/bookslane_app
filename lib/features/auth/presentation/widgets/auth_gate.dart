@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:bookslane_app/features/auth/presentation/pages/change_password_page.dart';
 import 'package:bookslane_app/features/auth/presentation/pages/login_page.dart';
 import 'package:bookslane_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:bookslane_app/features/dashboard/presentation/pages/dashboard_page.dart';
@@ -24,6 +25,15 @@ class AuthGate extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final status = context.select<AuthProvider, AuthStatus>((p) => p.status);
+    final mustChange = context.select<AuthProvider, bool>(
+      (p) => p.user?.mustChangePassword ?? false,
+    );
+
+    // First sign-in with an admin-issued password: nothing else until the user
+    // has chosen their own.
+    if (status == AuthStatus.authenticated && mustChange) {
+      return const ChangePasswordPage(forced: true);
+    }
 
     return switch (status) {
       // Startup, while the stored token is checked.

@@ -27,6 +27,10 @@ class AuthProvider extends ChangeNotifier {
   AuthStatus _status = AuthStatus.unknown;
   User? _user;
   bool _isSubmitting = false;
+  bool _signingOut = false;
+  bool _sessionEnded = false;
+  String? _sessionEndCode;
+  String? _rememberedEmail;
 
   AuthStatus get status => _status;
 
@@ -39,6 +43,28 @@ class AuthProvider extends ChangeNotifier {
   bool get isSubmitting => _isSubmitting;
 
   bool get isAuthenticated => _status == AuthStatus.authenticated;
+
+  /// True when the session was ended on the user (another device, expiry, a
+  /// revoked token …) and they have not been told yet. False after a deliberate
+  /// sign-out, a fresh sign-in, or [acknowledgeSessionEnd].
+  bool get sessionEnded => _sessionEnded;
+
+  /// The API's `errorCode` for [sessionEnded] (e.g. `SESSION_REPLACED`), or null
+  /// when it gave none.
+  String? get sessionEndCode => _sessionEndCode;
+
+  /// The email of the account whose session was ended, to prefill the login
+  /// form. Null after a deliberate sign-out: the next person on a shared device
+  /// should not see it.
+  String? get rememberedEmail => _rememberedEmail;
+
+  /// Call once the login screen has shown the reason.
+  void acknowledgeSessionEnd() {
+    if (!_sessionEnded) return;
+    _sessionEnded = false;
+    _sessionEndCode = null;
+    notifyListeners();
+  }
 
   /// Decides the opening screen. Called once, from `main`.
   ///
@@ -65,6 +91,9 @@ class AuthProvider extends ChangeNotifier {
 
     try {
       final user = await _repository.login(email: email, password: password);
+      _sessionEnded = false;
+      _sessionEndCode = null;
+      _rememberedEmail = null;
       _setSession(user);
     } finally {
       // finally, not a success-only path: the button must come back even when
@@ -73,22 +102,73 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  /// Changes the password. Throws [AuthFailure] (message ready to show).
+  ///
+  /// On success the "must change" flag drops, [AuthGate] moves on to the
+  /// dashboard by itself, and the session stays signed in.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (_isSubmitting) return;
+    _setSubmitting(true);
+    try {
+      await _repository.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      final current = _user;
+      if (current != null) {
+        _user = current.copyWith(mustChangePassword: false);
+        notifyListeners();
+      }
+    } finally {
+      _setSubmitting(false);
+    }
+  }
+
+  // Forgot password. Signed-out, so none of this touches [status]; each call
+  // throws [AuthFailure] with a message fit to show.
+  Future<void> requestPasswordReset(String email) =>
+      _repository.requestPasswordReset(email);
+
+  Future<String> verifyResetOtp({required String email, required String otp}) =>
+      _repository.verifyResetOtp(email: email, otp: otp);
+
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) => _repository.resetPassword(
+    resetToken: resetToken,
+    newPassword: newPassword,
+  );
+
   /// Signs out. Always ends unauthenticated, even if the API call fails.
   Future<void> logout() async {
     if (_isSubmitting) return;
     _setSubmitting(true);
+    // A deliberate sign-out is not "the session was ended on us".
+    _signingOut = true;
 
     try {
       await _repository.logout();
     } finally {
+      _sessionEnded = false;
+      _sessionEndCode = null;
+      _rememberedEmail = null;
+      _signingOut = false;
       _setSession(null);
       _setSubmitting(false);
     }
   }
 
-  /// Called by the network layer when a token refresh fails mid-session.
-  void onSessionExpired() {
-    if (_status == AuthStatus.unauthenticated) return;
+  /// Called by the network layer when the session is over: a refresh was
+  /// refused, or the API said so ([errorCode], e.g. `SESSION_REPLACED`).
+  void onSessionExpired([String? errorCode]) {
+    if (_signingOut || _status == AuthStatus.unauthenticated) return;
+    _sessionEnded = true;
+    _sessionEndCode = errorCode;
+    _rememberedEmail = _user?.email;
     _setSession(null);
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/features/cart/presentation/providers/cart_provider.dart';
+import 'package:bookslane_app/features/invoice/domain/invoice.dart';
 import 'package:bookslane_app/features/orders/domain/entities/order.dart';
 import 'package:bookslane_app/features/orders/domain/repositories/orders_repository.dart';
 
@@ -35,6 +36,12 @@ class CheckoutProvider extends ChangeNotifier {
     _customerId = await repository.saveCustomer(details);
     _customer = details;
   }
+
+  /// The invoice for [lastOrder], captured before the cart was emptied. The
+  /// seller (the publisher's own details) is filled in later by the invoice
+  /// service.
+  InvoiceData? get lastInvoice => _lastInvoice;
+  InvoiceData? _lastInvoice;
 
   /// The order the server accepted, for the thank-you screen.
   PlacedOrder? get lastOrder => _lastOrder;
@@ -81,6 +88,35 @@ class CheckoutProvider extends ChangeNotifier {
       OrderItemRequest(bookId: line.book.id, quantity: line.quantity),
   ];
 
+  InvoiceData _invoiceFor(PlacedOrder order) {
+    final customer = _customer;
+    return InvoiceData(
+      orderNumber: order.orderNumber,
+      invoiceNumber: 'IN-${order.id}',
+      date: order.placedAt ?? DateTime.now(),
+      seller: const InvoiceParty(name: ''),
+      customer: InvoiceParty(
+        name: customer?.name ?? '',
+        address: customer?.address ?? '',
+        mobile: customer?.mobile ?? '',
+        email: customer?.email ?? '',
+      ),
+      lines: [
+        for (final line in cart.lines)
+          InvoiceLine(
+            title: line.book.title,
+            publisher: line.book.publisherName,
+            mrp: line.book.mrp,
+            price: line.book.price,
+            quantity: line.quantity,
+          ),
+      ],
+      subtotal: order.subtotal,
+      discount: order.discountAmount,
+      total: order.total,
+    );
+  }
+
   /// Places the order and, only once the server accepted it, empties the
   /// cart. Throws [ApiFailure] — the cart is left alone so nothing is lost.
   Future<PlacedOrder> placeOrder() async {
@@ -102,6 +138,7 @@ class CheckoutProvider extends ChangeNotifier {
         discount: _discount,
       );
       _lastOrder = order;
+      _lastInvoice = _invoiceFor(order);
       cart.clear();
       return order;
     } finally {

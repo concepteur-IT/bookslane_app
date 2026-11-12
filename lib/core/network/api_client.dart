@@ -12,7 +12,7 @@ import 'package:bookslane_app/core/storage/token_storage.dart';
 /// was compiled for.
 ///
 /// ```dart
-/// final api = ApiClient(onSessionExpired: () => router.goToLogin());
+/// final api = ApiClient(onSessionExpired: (code) => router.goToLogin());
 /// final response = await api.dio.post(ApiEndpoints.login, data: {...});
 /// await api.storage.saveTokens(accessToken: ..., refreshToken: ...);
 /// ```
@@ -27,17 +27,24 @@ class ApiClient {
   ApiClient({
     AppConfig? config,
     TokenStorage? storage,
-    void Function()? onSessionExpired,
+    SessionEndedCallback? onSessionExpired,
+    UpgradeRequiredCallback? onUpgradeRequired,
     DeviceIdentity? device,
   }) : this._(
          config ?? AppConfig.current,
          storage ?? SecureTokenStorage(),
          onSessionExpired,
+         onUpgradeRequired,
          device,
        );
 
-  ApiClient._(this.config, this.storage, this.onSessionExpired, this.device)
-    : dio = Dio(
+  ApiClient._(
+    this.config,
+    this.storage,
+    this.onSessionExpired,
+    this.onUpgradeRequired,
+    this.device,
+  ) : dio = Dio(
         BaseOptions(
           // apiRoot, not apiBaseUrl: it carries the /v1 version segment the
           // API requires, so endpoints must not repeat it.
@@ -61,7 +68,9 @@ class ApiClient {
         storage: storage,
         config: config,
         onSessionExpired: onSessionExpired,
+        onUpgradeRequired: onUpgradeRequired,
         defaultHeaders: device?.headers,
+        deviceId: device?.deviceId,
       ),
     );
 
@@ -83,5 +92,8 @@ class ApiClient {
   final TokenStorage storage;
 
   /// Fires when a refresh fails and the user has to sign in again.
-  final void Function()? onSessionExpired;
+  final SessionEndedCallback? onSessionExpired;
+
+  /// Fires when the server says this build is too old (HTTP 426).
+  final UpgradeRequiredCallback? onUpgradeRequired;
 }

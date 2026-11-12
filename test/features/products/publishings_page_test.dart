@@ -3,6 +3,7 @@ import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
+import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
 import 'package:bookslane_app/features/products/presentation/pages/publishings_page.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_card.dart';
@@ -23,6 +24,9 @@ Product _product({int id = 3244, String name = 'Baitalik', int stock = 12}) =>
     );
 
 class FakeProductsRepository implements ProductsRepository {
+  @override
+  Future<int> createProduct(ProductDraft draft) async => 1;
+
   FakeProductsRepository({List<Product>? items, this.failure})
     : items = items ?? [_product()];
 

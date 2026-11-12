@@ -1,5 +1,6 @@
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
+import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 
 /// The publisher's catalogue, stated without reference to HTTP or JSON.
 ///
@@ -27,4 +28,8 @@ abstract interface class ProductsRepository {
     required int productId,
     required int quantity,
   });
+
+  /// Adds a book to the signed-in publisher's imprint in thinkerslane and
+  /// returns its id.
+  Future<int> createProduct(ProductDraft draft);
 }

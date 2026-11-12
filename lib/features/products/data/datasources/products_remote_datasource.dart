@@ -1,7 +1,11 @@
+import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
+
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_client.dart';
 import 'package:bookslane_app/features/products/data/models/product_model.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
+import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 
 /// Talks to `/v1/products`. Knows about HTTP and JSON, and nothing else.
 ///
@@ -76,6 +80,39 @@ class ProductsRemoteDataSource {
     );
 
     return ProductModel.fromJson(_asJsonObject(response.data));
+  }
+
+  /// `POST /v1/products` — multipart: the fields plus 1–3 `images` parts.
+  /// Resolves to the new book's thinkerslane id.
+  Future<int> create(ProductDraft draft) async {
+    final form = FormData();
+    draft.toFields().forEach((k, v) => form.fields.add(MapEntry(k, v)));
+    for (final file in draft.images) {
+      form.files.add(MapEntry('images', await _multipartFor(file)));
+    }
+
+    final response = await apiClient.dio.post<dynamic>(_path, data: form);
+    final id = _asJsonObject(response.data)['id'];
+    if (id is! num) throw const FormatException('Missing product id.');
+    return id.toInt();
+  }
+
+  Future<MultipartFile> _multipartFor(XFile file) async {
+    final mime = file.mimeType;
+    final ext = file.name.split('.').last.toLowerCase();
+    return MultipartFile.fromBytes(
+      await file.readAsBytes(),
+      filename: file.name.isEmpty ? 'image.jpg' : file.name,
+      contentType: DioMediaType.parse(
+        mime != null && mime.isNotEmpty
+            ? mime
+            : switch (ext) {
+                'png' => 'image/png',
+                'webp' => 'image/webp',
+                _ => 'image/jpeg',
+              },
+      ),
+    );
   }
 
   Map<String, dynamic> _asJsonObject(Object? body) {

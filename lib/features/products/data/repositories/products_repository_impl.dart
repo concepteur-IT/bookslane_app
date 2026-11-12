@@ -4,6 +4,7 @@ import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/features/products/data/datasources/products_remote_datasource.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
+import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
 
 /// Implements [ProductsRepository] against app-api.
@@ -83,6 +84,19 @@ class ProductsRepositoryImpl implements ProductsRepository {
         );
       }
       throw failure;
+    } on FormatException {
+      throw const ApiFailure(
+        'The server sent something unexpected. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Future<int> createProduct(ProductDraft draft) async {
+    try {
+      return await remoteDataSource.create(draft);
+    } on DioException catch (error) {
+      throw mapDioException(error);
     } on FormatException {
       throw const ApiFailure(
         'The server sent something unexpected. Please try again.',

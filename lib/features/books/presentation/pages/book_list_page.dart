@@ -167,7 +167,7 @@ class _StoreBookListView extends StatelessWidget {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: AppSpacing.xs),
-            child: _AddButton(onPressed: () => _addBook(context)),
+            child: AddPillButton(onPressed: () => _addBook(context)),
           ),
         ],
       ),
@@ -358,49 +358,6 @@ class _ErrorState extends StatelessWidget {
 // ---------------------------------------------------------------------------
 // Shared widgets
 // ---------------------------------------------------------------------------
-
-/// The red "+ Add" pill.
-class _AddButton extends StatelessWidget {
-  const _AddButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.ctaBackground,
-      borderRadius: AppRadius.pillAll,
-      child: InkWell(
-        borderRadius: AppRadius.pillAll,
-        onTap: onPressed,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.add_rounded,
-                size: AppSizes.iconMd,
-                color: AppColors.ctaIcon,
-              ),
-              const SizedBox(width: AppSpacing.xxs),
-              Text(
-                'Add',
-                style: AppTypography.titleMedium.copyWith(
-                  color: AppColors.ctaText,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState();

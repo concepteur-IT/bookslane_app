@@ -9,6 +9,7 @@ PlacedOrder placedOrderFromJson(Map<String, dynamic> json) => PlacedOrder(
   subtotal: jsonDouble(json['subtotal']),
   discountAmount: jsonDouble(json['discount_amount']),
   total: jsonDouble(json['total']),
+  placedAt: DateTime.tryParse(jsonString(json['placed_at']))?.toLocal(),
 );
 
 DateTime _date(Object? value) =>

@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
+import 'package:bookslane_app/features/auth/presentation/pages/change_password_page.dart';
 import 'package:bookslane_app/features/orders/presentation/order_format.dart';
 import 'package:bookslane_app/features/profile/domain/entities/profile.dart';
 import 'package:bookslane_app/features/profile/domain/repositories/profile_repository.dart';
 import 'package:bookslane_app/features/profile/presentation/providers/profile_provider.dart';
+import 'package:bookslane_app/features/profile/presentation/widgets/logo_card.dart';
 
 /// The Profile tab: the signed-in owner's `users` row, read-only. The branded
 /// app bar (with sign-out) and bottom bar come from DashboardPage.
@@ -69,6 +71,8 @@ class _ProfileView extends StatelessWidget {
         children: [
           _Header(profile: profile),
           const SizedBox(height: AppSpacing.md),
+          const LogoCard(),
+          const SizedBox(height: AppSpacing.md),
           _Section(
             title: 'Personal',
             rows: [
@@ -90,6 +94,16 @@ class _ProfileView extends StatelessWidget {
               ('Created', formatDayTime(profile.createdAt)),
               ('Updated', formatDayTime(profile.updatedAt)),
             ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ChangePasswordPage(),
+              ),
+            ),
+            icon: const Icon(Icons.lock_reset_rounded),
+            label: const Text('CHANGE PASSWORD'),
           ),
         ],
       ),

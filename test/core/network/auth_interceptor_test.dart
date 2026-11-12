@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:bookslane_app/core/config/config.dart';
 import 'package:bookslane_app/core/device/device_identity.dart';
 import 'package:bookslane_app/core/network/api_client.dart';
+import 'package:bookslane_app/core/network/auth_error_codes.dart';
 import 'package:bookslane_app/core/network/auth_interceptor.dart';
 import 'package:bookslane_app/core/storage/token_storage.dart';
 import 'package:dio/dio.dart';
@@ -79,7 +80,9 @@ void main() {
   Dio clientWith(
     FakeAdapter adapter,
     TokenStorage storage, {
-    void Function()? onSessionExpired,
+    SessionEndedCallback? onSessionExpired,
+    UpgradeRequiredCallback? onUpgradeRequired,
+    String? deviceId,
   }) {
     final dio = Dio(BaseOptions(baseUrl: config.apiRoot))
       ..httpClientAdapter = adapter;
@@ -93,6 +96,8 @@ void main() {
         config: config,
         refreshClient: refreshDio,
         onSessionExpired: onSessionExpired,
+        onUpgradeRequired: onUpgradeRequired,
+        deviceId: deviceId,
       ),
     );
     return dio;
@@ -118,51 +123,64 @@ void main() {
     );
   });
 
-  test('version and platform ride on every request, refresh included', () async {
-    final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
-    final adapter = FakeAdapter((options) {
-      if (options.path == ApiEndpoints.refresh) {
-        return json({
-          'access_token': 'fresh',
-          'refresh_token': 'r-2',
-          'token_type': 'Bearer',
-          'expires_in': 900,
-        }, 200);
+  test(
+    'version and platform ride on every request, refresh included',
+    () async {
+      final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
+      final adapter = FakeAdapter((options) {
+        if (options.path == ApiEndpoints.refresh) {
+          return json({
+            'access_token': 'fresh',
+            'refresh_token': 'r-2',
+            'token_type': 'Bearer',
+            'expires_in': 900,
+          }, 200);
+        }
+        final auth = options.headers[AppConstants.authorizationHeader];
+        return auth == 'Bearer fresh'
+            ? json({'id': 'u1'}, 200)
+            : json({'message': 'Unauthorized'}, 401);
+      });
+
+      final api = ApiClient(
+        config: config,
+        storage: storage,
+        device: const DeviceIdentity(
+          deviceId: 'device-id-123',
+          platform: 'macos',
+          appVersion: '1.2.3+45',
+        ),
+      );
+      api.dio.httpClientAdapter = adapter;
+      // The interceptor builds its own refresh Dio; point that one at the fake too.
+      final interceptor = api.dio.interceptors
+          .whereType<AuthInterceptor>()
+          .single;
+      // ignore: invalid_use_of_visible_for_testing_member
+      interceptor.refreshClientForTest.httpClientAdapter = adapter;
+
+      await api.dio.get<dynamic>(ApiEndpoints.me);
+
+      // original, refresh, replay
+      expect(adapter.requests.map((r) => r.path), [
+        ApiEndpoints.me,
+        ApiEndpoints.refresh,
+        ApiEndpoints.me,
+      ]);
+      for (final request in adapter.requests) {
+        expect(
+          request.headers['X-App-Version'],
+          '1.2.3+45',
+          reason: request.path,
+        );
+        expect(
+          request.headers['X-App-Platform'],
+          'macos',
+          reason: request.path,
+        );
       }
-      final auth = options.headers[AppConstants.authorizationHeader];
-      return auth == 'Bearer fresh'
-          ? json({'id': 'u1'}, 200)
-          : json({'message': 'Unauthorized'}, 401);
-    });
-
-    final api = ApiClient(
-      config: config,
-      storage: storage,
-      device: const DeviceIdentity(
-        deviceId: 'device-id-123',
-        platform: 'macos',
-        appVersion: '1.2.3+45',
-      ),
-    );
-    api.dio.httpClientAdapter = adapter;
-    // The interceptor builds its own refresh Dio; point that one at the fake too.
-    final interceptor = api.dio.interceptors.whereType<AuthInterceptor>().single;
-    // ignore: invalid_use_of_visible_for_testing_member
-    interceptor.refreshClientForTest.httpClientAdapter = adapter;
-
-    await api.dio.get<dynamic>(ApiEndpoints.me);
-
-    // original, refresh, replay
-    expect(adapter.requests.map((r) => r.path), [
-      ApiEndpoints.me,
-      ApiEndpoints.refresh,
-      ApiEndpoints.me,
-    ]);
-    for (final request in adapter.requests) {
-      expect(request.headers['X-App-Version'], '1.2.3+45', reason: request.path);
-      expect(request.headers['X-App-Platform'], 'macos', reason: request.path);
-    }
-  });
+    },
+  );
 
   test('without a device identity no version headers are sent', () async {
     final api = ApiClient(config: config, storage: FakeTokenStorage());
@@ -171,7 +189,10 @@ void main() {
 
     await api.dio.get<dynamic>(ApiEndpoints.me);
 
-    expect(adapter.requests.single.headers.containsKey('X-App-Version'), isFalse);
+    expect(
+      adapter.requests.single.headers.containsKey('X-App-Version'),
+      isFalse,
+    );
   });
 
   test('401 refreshes the token and replays the request', () async {
@@ -221,7 +242,7 @@ void main() {
       final dio = clientWith(
         adapter,
         storage,
-        onSessionExpired: () => expired = true,
+        onSessionExpired: (_) => expired = true,
       );
 
       await expectLater(
@@ -234,6 +255,404 @@ void main() {
       expect(storage.access, isNull);
     },
   );
+
+  group('the API says the session is over', () {
+    for (final code in AuthErrorCode.sessionEnding) {
+      test(
+        '$code: no refresh is tried; tokens cleared; the reason is passed on',
+        () async {
+          final storage = FakeTokenStorage(access: 'a', refresh: 'r');
+          String? reason;
+          var refreshCalls = 0;
+          final adapter = FakeAdapter((options) {
+            if (options.path == ApiEndpoints.refresh) refreshCalls++;
+            return json({
+              'statusCode': 401,
+              'message': 'x',
+              'errorCode': code,
+            }, 401);
+          });
+          final dio = clientWith(
+            adapter,
+            storage,
+            onSessionExpired: (c) => reason = c,
+          );
+
+          await expectLater(
+            dio.get<dynamic>(ApiEndpoints.me),
+            throwsA(isA<DioException>()),
+          );
+
+          expect(refreshCalls, 0);
+          expect(reason, code);
+          expect(storage.access, isNull);
+          expect(storage.refresh, isNull);
+        },
+      );
+    }
+
+    test('a refresh refused as REFRESH_REUSED reports that reason', () async {
+      final storage = FakeTokenStorage(access: 'stale', refresh: 'copied');
+      String? reason;
+      final adapter = FakeAdapter(
+        (options) => options.path == ApiEndpoints.refresh
+            ? json({
+                'statusCode': 401,
+                'message': 'x',
+                'errorCode': AuthErrorCode.refreshReused,
+              }, 401)
+            : json({'message': 'Unauthorized'}, 401),
+      );
+      final dio = clientWith(
+        adapter,
+        storage,
+        onSessionExpired: (c) => reason = c,
+      );
+
+      await expectLater(
+        dio.get<dynamic>(ApiEndpoints.me),
+        throwsA(isA<DioException>()),
+      );
+
+      expect(reason, AuthErrorCode.refreshReused);
+      expect(storage.refresh, isNull);
+    });
+
+    test(
+      'a refresh refused with no code still ends the session (reason null)',
+      () async {
+        final storage = FakeTokenStorage(access: 'stale', refresh: 'dead');
+        var fired = false;
+        String? reason = 'unset';
+        final adapter = FakeAdapter(
+          (options) => json({'message': 'Unauthorized'}, 401),
+        );
+        final dio = clientWith(
+          adapter,
+          storage,
+          onSessionExpired: (c) {
+            fired = true;
+            reason = c;
+          },
+        );
+
+        await expectLater(
+          dio.get<dynamic>(ApiEndpoints.me),
+          throwsA(isA<DioException>()),
+        );
+
+        expect(fired, isTrue);
+        expect(reason, isNull);
+      },
+    );
+  });
+
+  group('a refresh that could not be completed does not sign anyone out', () {
+    test('offline during the refresh', () async {
+      final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
+      var expired = false;
+      final adapter = FakeAdapter((options) {
+        if (options.path == ApiEndpoints.refresh) {
+          throw DioException(
+            requestOptions: options,
+            type: DioExceptionType.connectionError,
+          );
+        }
+        return json({'message': 'Unauthorized'}, 401);
+      });
+      final dio = clientWith(
+        adapter,
+        storage,
+        onSessionExpired: (_) => expired = true,
+      );
+
+      await expectLater(
+        dio.get<dynamic>(ApiEndpoints.me),
+        throwsA(isA<DioException>()),
+      );
+
+      expect(expired, isFalse);
+      expect(storage.access, 'stale');
+      expect(
+        storage.refresh,
+        'r-1',
+        reason: 'the refresh token must survive a blip',
+      );
+      expect(storage.clearCount, 0);
+    });
+
+    test('server error (500) during the refresh', () async {
+      final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
+      var expired = false;
+      final adapter = FakeAdapter(
+        (options) => options.path == ApiEndpoints.refresh
+            ? json({'message': 'boom'}, 500)
+            : json({'message': 'Unauthorized'}, 401),
+      );
+      final dio = clientWith(
+        adapter,
+        storage,
+        onSessionExpired: (_) => expired = true,
+      );
+
+      await expectLater(
+        dio.get<dynamic>(ApiEndpoints.me),
+        throwsA(isA<DioException>()),
+      );
+
+      expect(expired, isFalse);
+      expect(storage.refresh, 'r-1');
+    });
+
+    test(
+      'the next request can still refresh once the network is back',
+      () async {
+        final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
+        var online = false;
+        final adapter = FakeAdapter((options) {
+          if (options.path == ApiEndpoints.refresh) {
+            if (!online) {
+              throw DioException(
+                requestOptions: options,
+                type: DioExceptionType.connectionError,
+              );
+            }
+            return json({'access_token': 'fresh', 'refresh_token': 'r-2'}, 200);
+          }
+          return options.headers[AppConstants.authorizationHeader] ==
+                  'Bearer fresh'
+              ? json({'ok': true}, 200)
+              : json({'message': 'Unauthorized'}, 401);
+        });
+        final dio = clientWith(adapter, storage);
+
+        await expectLater(
+          dio.get<dynamic>(ApiEndpoints.me),
+          throwsA(isA<DioException>()),
+        );
+        online = true;
+        final response = await dio.get<dynamic>(ApiEndpoints.me);
+
+        expect(response.statusCode, 200);
+        expect(storage.refresh, 'r-2');
+      },
+    );
+  });
+
+  group('rotation', () {
+    test(
+      'each refresh sends the latest refresh token and the device id',
+      () async {
+        final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
+        final sentRefresh = <Map>[];
+        var generation = 1;
+        final adapter = FakeAdapter((options) {
+          if (options.path == ApiEndpoints.refresh) {
+            sentRefresh.add(Map<String, dynamic>.from(options.data as Map));
+            generation++;
+            return json({
+              'access_token': 'access-$generation',
+              'refresh_token': 'r-$generation',
+            }, 200);
+          }
+          final auth = options.headers[AppConstants.authorizationHeader];
+          return auth == 'Bearer access-$generation'
+              ? json({'ok': true}, 200)
+              : json({'message': 'Unauthorized'}, 401);
+        });
+        final dio = clientWith(adapter, storage, deviceId: 'device-id-123');
+
+        await dio.get<dynamic>(ApiEndpoints.me); // stale -> refresh 1
+        generation++; // the server rotates the access token again later
+        await dio.get<dynamic>(ApiEndpoints.me); // 401 -> refresh 2
+
+        expect(sentRefresh[0], {
+          'refresh_token': 'r-1',
+          'device_id': 'device-id-123',
+        });
+        expect(
+          sentRefresh[1]['refresh_token'],
+          'r-2',
+          reason: 'must use the ROTATED token',
+        );
+        expect(storage.refresh, isNot('r-1'));
+      },
+    );
+
+    test('no device id is invented when the install has none', () async {
+      final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
+      Map? sent;
+      final adapter = FakeAdapter((options) {
+        if (options.path == ApiEndpoints.refresh) {
+          sent = Map<String, dynamic>.from(options.data as Map);
+          return json({'access_token': 'fresh', 'refresh_token': 'r-2'}, 200);
+        }
+        return options.headers[AppConstants.authorizationHeader] ==
+                'Bearer fresh'
+            ? json({'ok': true}, 200)
+            : json({'message': 'Unauthorized'}, 401);
+      });
+      await clientWith(adapter, storage).get<dynamic>(ApiEndpoints.me);
+
+      expect(sent, {'refresh_token': 'r-1'});
+    });
+  });
+
+  group('requests that must not be mistaken for an expired token', () {
+    test(
+      '426 UPGRADE_REQUIRED passes through: no refresh, nobody signed out',
+      () async {
+        final storage = FakeTokenStorage(access: 'a', refresh: 'r');
+        var expired = false;
+        var refreshCalls = 0;
+        final adapter = FakeAdapter((options) {
+          if (options.path == ApiEndpoints.refresh) refreshCalls++;
+          return json({
+            'statusCode': 426,
+            'message': 'update',
+            'errorCode': AuthErrorCode.upgradeRequired,
+            'min_version': '1.2.0',
+          }, 426);
+        });
+        final dio = clientWith(
+          adapter,
+          storage,
+          onSessionExpired: (_) => expired = true,
+        );
+
+        final error = await dio
+            .get<dynamic>(ApiEndpoints.me)
+            .then<DioException?>((_) => null)
+            .catchError((Object e) => e as DioException);
+
+        expect(error?.response?.statusCode, 426);
+        expect(refreshCalls, 0);
+        expect(expired, isFalse);
+        expect(storage.refresh, 'r');
+      },
+    );
+
+    test('a request flagged skipRefresh never refreshes on 401', () async {
+      final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
+      var refreshCalls = 0;
+      final adapter = FakeAdapter((options) {
+        if (options.path == ApiEndpoints.refresh) refreshCalls++;
+        return json({'message': 'Unauthorized'}, 401);
+      });
+      final dio = clientWith(adapter, storage);
+
+      await expectLater(
+        dio.post<dynamic>(
+          ApiEndpoints.logout,
+          options: Options(extra: {AuthInterceptor.skipRefreshFlag: true}),
+        ),
+        throwsA(isA<DioException>()),
+      );
+
+      expect(refreshCalls, 0);
+      expect(storage.refresh, 'r-1');
+    });
+  });
+
+  group('426 UPGRADE_REQUIRED is reported, from any request', () {
+    ResponseBody upgrade() => json({
+      'statusCode': 426,
+      'message': 'update',
+      'errorCode': AuthErrorCode.upgradeRequired,
+      'min_version': '1.2.0',
+    }, 426);
+
+    test('on an ordinary request, with the minimum version', () async {
+      final storage = FakeTokenStorage(access: 'a', refresh: 'r');
+      final reported = <String?>[];
+      final dio = clientWith(
+        FakeAdapter((_) => upgrade()),
+        storage,
+        onUpgradeRequired: reported.add,
+      );
+
+      await expectLater(
+        dio.get<dynamic>(ApiEndpoints.me),
+        throwsA(isA<DioException>()),
+      );
+
+      expect(reported, ['1.2.0']);
+      expect(storage.refresh, 'r');
+    });
+
+    test('on the login call itself (an old build never gets in)', () async {
+      final reported = <String?>[];
+      final dio = clientWith(
+        FakeAdapter((_) => upgrade()),
+        FakeTokenStorage(),
+        onUpgradeRequired: reported.add,
+      );
+
+      await expectLater(
+        dio.post<dynamic>(ApiEndpoints.login, data: {'email': 'a@b.c'}),
+        throwsA(isA<DioException>()),
+      );
+
+      expect(reported, ['1.2.0']);
+    });
+
+    test(
+      'during a refresh: reported, and the user is NOT signed out',
+      () async {
+        final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');
+        final reported = <String?>[];
+        var expired = false;
+        final adapter = FakeAdapter(
+          (options) => options.path == ApiEndpoints.refresh
+              ? upgrade()
+              : json({'message': 'Unauthorized'}, 401),
+        );
+        final dio = clientWith(
+          adapter,
+          storage,
+          onUpgradeRequired: reported.add,
+          onSessionExpired: (_) => expired = true,
+        );
+
+        await expectLater(
+          dio.get<dynamic>(ApiEndpoints.me),
+          throwsA(isA<DioException>()),
+        );
+
+        expect(reported, ['1.2.0']);
+        expect(expired, isFalse);
+        expect(storage.refresh, 'r-1');
+      },
+    );
+
+    test('a 426 with no minimum still reports', () async {
+      final reported = <String?>[];
+      final dio = clientWith(
+        FakeAdapter((_) => json({'statusCode': 426, 'message': 'update'}, 426)),
+        FakeTokenStorage(),
+        onUpgradeRequired: reported.add,
+      );
+      await expectLater(
+        dio.get<dynamic>(ApiEndpoints.me),
+        throwsA(isA<DioException>()),
+      );
+      expect(reported, [null]);
+    });
+
+    test('other errors never report an upgrade', () async {
+      final reported = <String?>[];
+      final dio = clientWith(
+        FakeAdapter((_) => json({'message': 'boom'}, 500)),
+        FakeTokenStorage(),
+        onUpgradeRequired: reported.add,
+      );
+      await expectLater(
+        dio.get<dynamic>(ApiEndpoints.me),
+        throwsA(isA<DioException>()),
+      );
+      expect(reported, isEmpty);
+    });
+  });
 
   test('concurrent 401s trigger exactly one refresh', () async {
     final storage = FakeTokenStorage(access: 'stale', refresh: 'r-1');

@@ -13,6 +13,7 @@ import 'package:bookslane_app/features/books/presentation/pages/books_hub_page.d
 import 'package:bookslane_app/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:bookslane_app/features/dashboard/presentation/widgets/home_tab.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
+import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
 import 'package:bookslane_app/features/products/presentation/pages/publishings_page.dart';
 import 'package:bookslane_app/features/shop/domain/entities/shop_book.dart';
@@ -22,6 +23,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 class _StubRepo implements AuthRepository {
+  @override
+  Future<void> requestPasswordReset(String email) async {}
+
+  @override
+  Future<String> verifyResetOtp({
+    required String email,
+    required String otp,
+  }) async => 'token';
+
+  @override
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) async {}
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
+
   @override
   Future<User> login({required String email, required String password}) async =>
       const User(id: '1', email: 'anna@bookslane.com', name: 'Anna');
@@ -71,6 +93,9 @@ class _StubShop implements ShopRepository {
 }
 
 class _StubProducts implements ProductsRepository {
+  @override
+  Future<int> createProduct(ProductDraft draft) async => 1;
+
   @override
   Future<ProductPage> fetchProducts({
     required int page,

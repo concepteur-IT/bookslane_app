@@ -58,8 +58,7 @@ String platformNameFor(TargetPlatform platform, {required bool isWeb}) {
 /// The real probe, backed by device_info_plus and package_info_plus.
 class PlatformDeviceProbe implements DeviceProbe {
   @override
-  String get platform =>
-      platformNameFor(defaultTargetPlatform, isWeb: kIsWeb);
+  String get platform => platformNameFor(defaultTargetPlatform, isWeb: kIsWeb);
 
   @override
   Future<String?> deviceName() async {
@@ -92,7 +91,9 @@ class PlatformDeviceProbe implements DeviceProbe {
   Future<String?> appVersion() async {
     try {
       final p = await PackageInfo.fromPlatform();
-      return p.buildNumber.isEmpty ? p.version : '${p.version}+${p.buildNumber}';
+      return p.buildNumber.isEmpty
+          ? p.version
+          : '${p.version}+${p.buildNumber}';
     } catch (_) {
       return null;
     }

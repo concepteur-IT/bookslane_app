@@ -103,7 +103,10 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
         // Thank-you replaces checkout and cart; Continue goes back to the Shop.
         await navigator.pushAndRemoveUntil(
           MaterialPageRoute<void>(
-            builder: (_) => OrderSuccessPage(order: checkout.lastOrder!),
+            builder: (_) => OrderSuccessPage(
+              order: checkout.lastOrder!,
+              invoice: checkout.lastInvoice,
+            ),
           ),
           (route) => route.isFirst,
         );

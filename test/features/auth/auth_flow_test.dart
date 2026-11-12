@@ -16,6 +16,27 @@ const _user = User(id: '7', email: 'anna@bookslane.com', name: 'Anna');
 
 /// Stands in for the network + keychain.
 class FakeAuthRepository implements AuthRepository {
+  @override
+  Future<void> requestPasswordReset(String email) async {}
+
+  @override
+  Future<String> verifyResetOtp({
+    required String email,
+    required String otp,
+  }) async => 'token';
+
+  @override
+  Future<void> resetPassword({
+    required String resetToken,
+    required String newPassword,
+  }) async {}
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {}
+
   FakeAuthRepository({this.storedUser, this.failure});
 
   /// What restoreSession() finds — null means "no session".

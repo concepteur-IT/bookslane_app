@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -5,7 +7,10 @@ import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
+import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
+import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
+import 'package:bookslane_app/features/products/presentation/pages/add_product_page.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
 import 'package:bookslane_app/features/products/presentation/providers/products_provider.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_card.dart';
@@ -60,6 +65,35 @@ class _PublishingsView extends StatelessWidget {
     }
   }
 
+  Future<void> _addProduct(BuildContext context) async {
+    final provider = context.read<ProductsProvider>();
+    final products = context.read<ProductsRepository>();
+    final categories = context.read<BooksRepository>().fetchCategories;
+
+    final draft = await Navigator.of(context).push<ProductDraft>(
+      MaterialPageRoute<ProductDraft>(
+        builder: (pageContext) => AddProductPage(
+          loadCategories: categories,
+          onSubmit: (draft) async {
+            try {
+              await products.createProduct(draft);
+            } on ApiFailure catch (failure) {
+              if (pageContext.mounted) {
+                AppToast.error(pageContext, failure.message);
+              }
+              rethrow; // keeps the form open with everything typed in
+            }
+          },
+        ),
+      ),
+    );
+
+    if (draft != null) {
+      unawaited(provider.refresh());
+      if (context.mounted) AppToast.success(context, '${draft.name} added.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ProductsProvider>();
@@ -73,6 +107,10 @@ class _PublishingsView extends StatelessWidget {
         subtitle: provider.total > 0 ? '${provider.total} titles' : null,
         onBack: onBack,
         actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.xs),
+            child: AddPillButton(onPressed: () => _addProduct(context)),
+          ),
           IconButton(
             onPressed: provider.refresh,
             tooltip: 'Refresh',

@@ -5,7 +5,9 @@ import 'package:bookslane_app/core/config/config.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/auth/domain/entities/auth_failure.dart';
+import 'package:bookslane_app/features/auth/presentation/pages/forgot_password_page.dart';
 import 'package:bookslane_app/features/auth/presentation/providers/auth_provider.dart';
+import 'package:bookslane_app/features/auth/domain/session_end_message.dart';
 import 'package:bookslane_app/features/auth/presentation/widgets/login_form.dart';
 
 /// Sign-in screen: purple brand header with the logo, and a white sheet
@@ -30,6 +32,8 @@ class LoginPage extends StatelessWidget {
       );
     } on AuthFailure catch (failure) {
       if (!context.mounted) return;
+      // The full-screen update page already explains this one.
+      if (failure.kind == AuthFailureKind.upgradeRequired) return;
       AppToast.error(context, failure.message);
     } catch (_) {
       // Nothing should reach here — the repository maps everything to
@@ -70,14 +74,28 @@ class LoginPage extends StatelessWidget {
                           const _Branding(),
                           Expanded(
                             child: _FormSheet(
+                              notice: context.select<AuthProvider, String?>(
+                                (auth) => auth.sessionEnded
+                                    ? sessionEndMessage(auth.sessionEndCode)
+                                    : null,
+                              ),
                               child: LoginForm(
+                                initialEmail: context
+                                    .read<AuthProvider>()
+                                    .rememberedEmail,
                                 isSubmitting: context
                                     .select<AuthProvider, bool>(
                                       (auth) => auth.isSubmitting,
                                     ),
                                 onSubmit: (email, password) =>
                                     _signIn(context, email, password),
-                                onForgotPassword: () {},
+                                onForgotPassword: () => Navigator.of(context)
+                                    .push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            const ForgotPasswordPage(),
+                                      ),
+                                    ),
                                 // onCreateAccount: () {},
                               ),
                             ),
@@ -148,9 +166,12 @@ class _Branding extends StatelessWidget {
 
 /// White sheet that overlaps the brand header and holds the form.
 class _FormSheet extends StatelessWidget {
-  const _FormSheet({required this.child});
+  const _FormSheet({required this.child, this.notice});
 
   final Widget child;
+
+  /// Why the user is back here ("signed out because …"), or null.
+  final String? notice;
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +185,74 @@ class _FormSheet extends StatelessWidget {
         // Keep the sheet clear of the keyboard when it comes up.
         AppSpacing.xl + MediaQuery.of(context).viewInsets.bottom,
       ),
-      child: child,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (notice != null) ...[
+            _SessionNotice(message: notice!),
+            const SizedBox(height: AppSpacing.lg),
+          ],
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Tells the person why they are looking at the sign-in screen again. Stays
+/// until they dismiss it or sign in.
+class _SessionNotice extends StatelessWidget {
+  const _SessionNotice({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('session-notice'),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.xs,
+          AppSpacing.sm,
+        ),
+        decoration: BoxDecoration(
+          color: AppColors.warningBackground,
+          borderRadius: AppRadius.lgAll,
+          border: Border.all(color: AppColors.warningText),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Icon(
+                Icons.info_outline_rounded,
+                color: AppColors.warningText,
+                size: AppSizes.iconMd,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                message,
+                style: AppTypography.bodyMedium.copyWith(
+                  color: AppColors.headingText,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Dismiss',
+              visualDensity: VisualDensity.compact,
+              onPressed: () =>
+                  context.read<AuthProvider>().acknowledgeSessionEnd(),
+              icon: const Icon(Icons.close_rounded, size: AppSizes.iconMd),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

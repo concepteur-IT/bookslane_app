@@ -2,7 +2,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:bookslane_app/core/config/config.dart';
+import 'package:bookslane_app/core/network/auth_error_codes.dart';
 import 'package:bookslane_app/core/storage/token_storage.dart';
+
+/// Called when the session is over and the user must sign in again.
+/// [errorCode] is the API's reason (see [AuthErrorCode]), or null when it gave none.
+typedef SessionEndedCallback = void Function(String? errorCode);
+
+/// Called when the server answers 426 `UPGRADE_REQUIRED`; [minVersion] is the
+/// oldest build it still accepts, when it said.
+typedef UpgradeRequiredCallback = void Function(String? minVersion);
 
 /// Attaches the bearer token to every request, and transparently refreshes it
 /// when the API answers 401.
@@ -11,17 +20,25 @@ import 'package:bookslane_app/core/storage/token_storage.dart';
 ///
 /// 1. `onRequest` adds `Authorization: Bearer <access_token>`, except on the
 ///    login and refresh calls which have no token yet.
-/// 2. On a 401, `onError` posts the refresh token to [ApiEndpoints.refresh],
-///    stores the new pair and replays the original request — so the caller
-///    never sees the failure.
-/// 3. If the refresh itself fails, tokens are cleared and [onSessionExpired]
-///    fires so the app can route back to sign-in.
+/// 2. On a 401 the API says why. If the `errorCode` says the SESSION is over
+///    (replaced by another device, logged out, reused token, expired) no
+///    refresh is attempted: tokens are cleared and [onSessionExpired] fires with
+///    the code. A plain 401 means the access token merely expired:
+/// 3. the refresh token (and the install's `device_id`) is posted to
+///    [ApiEndpoints.refresh]; the API ROTATES it, so the new pair is stored
+///    before the original request is replayed.
+/// 4. If the server REJECTS the refresh (401/403) the session is over: tokens
+///    are cleared and [onSessionExpired] fires. If the refresh merely could not
+///    be completed (offline, timeout, 5xx) the user stays signed in and the
+///    original error goes to the caller — a network blip must not log anyone out.
 class AuthInterceptor extends Interceptor {
   AuthInterceptor({
     required this.client,
     required this.storage,
     required AppConfig config,
     this.onSessionExpired,
+    this.onUpgradeRequired,
+    this.deviceId,
     Dio? refreshClient,
     Map<String, String>? defaultHeaders,
   }) : // A SEPARATE client for the refresh call. Sending it through [client]
@@ -50,21 +67,32 @@ class AuthInterceptor extends Interceptor {
   /// point it at a fake network.
   @visibleForTesting
   Dio get refreshClientForTest => _refreshClient;
+
   final TokenStorage storage;
 
   /// Fires when the session can no longer be recovered — route to sign-in.
-  final void Function()? onSessionExpired;
+  final SessionEndedCallback? onSessionExpired;
+
+  /// Fires on a 426 from any request — login and refresh included.
+  final UpgradeRequiredCallback? onUpgradeRequired;
+
+  /// This install's id, sent with the refresh so the server can record it.
+  final String? deviceId;
 
   /// The refresh in flight, if any.
   ///
   /// Five requests failing at once must trigger one refresh, not five: the
   /// API rotates the refresh token, so the last four would fail and log the
   /// user out. Everyone awaits this same future instead.
-  Future<bool>? _refreshing;
+  Future<_RefreshResult>? _refreshing;
 
   /// Marks a request that has already been retried once, so an endlessly
   /// rejecting token can't loop.
   static const String _retriedFlag = 'auth_retried';
+
+  /// Set on a request (`Options(extra: {skipRefreshFlag: true})`) that must never
+  /// trigger a refresh — logout, where a 401 just means "already signed out".
+  static const String skipRefreshFlag = 'skip_refresh';
 
   bool _isAuthCall(String path) =>
       path == ApiEndpoints.login || path == ApiEndpoints.refresh;
@@ -90,20 +118,36 @@ class AuthInterceptor extends Interceptor {
     ErrorInterceptorHandler handler,
   ) async {
     final request = err.requestOptions;
+    _noteUpgrade(err.response);
     final bool isUnauthorized = err.response?.statusCode == 401;
     final bool alreadyRetried = request.extra[_retriedFlag] == true;
+    final bool skipRefresh = request.extra[skipRefreshFlag] == true;
 
     // Anything that isn't a recoverable 401 passes straight through. A 401 on
     // login means "wrong password" — that belongs to the caller, not here.
-    if (!isUnauthorized || alreadyRetried || _isAuthCall(request.path)) {
+    if (!isUnauthorized ||
+        alreadyRetried ||
+        skipRefresh ||
+        _isAuthCall(request.path)) {
       return handler.next(err);
     }
 
-    final bool refreshed = await _refreshTokens();
+    // The API already told us the session is over: a refresh cannot help.
+    final code = errorCodeOf(err.response);
+    if (code != null && AuthErrorCode.sessionEnding.contains(code)) {
+      await _endSession(code);
+      return handler.next(err);
+    }
 
-    if (!refreshed) {
-      await storage.clear();
-      onSessionExpired?.call();
+    final result = await _refreshTokens();
+
+    if (result.rejected) {
+      await _endSession(result.errorCode);
+      return handler.next(err);
+    }
+    if (!result.refreshed) {
+      // Could not reach the server to refresh. Stay signed in; the caller
+      // sees the original failure and can retry.
       return handler.next(err);
     }
 
@@ -116,36 +160,95 @@ class AuthInterceptor extends Interceptor {
     }
   }
 
+  /// A 426 is not about the session: report it and let the error carry on.
+  void _noteUpgrade(Response<dynamic>? response) {
+    if (response?.statusCode != 426) return;
+    final data = response?.data;
+    final min = data is Map ? data['min_version'] : null;
+    onUpgradeRequired?.call(min is String ? min : null);
+  }
+
+  Future<void> _endSession(String? errorCode) async {
+    await storage.clear();
+    onSessionExpired?.call(errorCode);
+  }
+
+  /// The API's `errorCode` from an error response, or null.
+  @visibleForTesting
+  static String? errorCodeOf(Response<dynamic>? response) {
+    final data = response?.data;
+    if (data is Map) {
+      final code = data['errorCode'];
+      if (code is String && code.isNotEmpty) return code;
+    }
+    return null;
+  }
+
   /// Runs a refresh, or joins the one already running.
-  Future<bool> _refreshTokens() {
+  Future<_RefreshResult> _refreshTokens() {
     return _refreshing ??= _performRefresh().whenComplete(() {
       _refreshing = null;
     });
   }
 
-  Future<bool> _performRefresh() async {
+  Future<_RefreshResult> _performRefresh() async {
     final refreshToken = await storage.readRefreshToken();
-    if (refreshToken == null || refreshToken.isEmpty) return false;
+    if (refreshToken == null || refreshToken.isEmpty) {
+      return const _RefreshResult.rejected(null);
+    }
 
     try {
       final response = await _refreshClient.post<dynamic>(
         ApiEndpoints.refresh,
-        data: {'refresh_token': refreshToken},
+        data: {'refresh_token': refreshToken, 'device_id': ?deviceId},
       );
 
       final data = response.data;
-      if (data is! Map) return false;
+      if (data is! Map) return const _RefreshResult.unreachable();
 
       // snake_case: the API's LoginResponseDto shape.
       final access = data['access_token'];
       final refresh = data['refresh_token'];
-      if (access is! String || refresh is! String) return false;
+      if (access is! String || refresh is! String) {
+        return const _RefreshResult.unreachable();
+      }
 
+      // The API ROTATES the refresh token: the old one is dead (after a short
+      // grace), so the new pair must be saved before anything else runs.
       await storage.saveTokens(accessToken: access, refreshToken: refresh);
-      return true;
-    } on DioException {
-      // Expired or rotated-away refresh token — the session is over.
-      return false;
+      return const _RefreshResult.ok();
+    } on DioException catch (error) {
+      _noteUpgrade(error.response);
+      final status = error.response?.statusCode;
+      if (status == 401 || status == 403) {
+        // The server looked at the token and refused it: the session is over.
+        return _RefreshResult.rejected(errorCodeOf(error.response));
+      }
+      // Offline, timeout, 5xx, 426 … — not a verdict on the session.
+      return const _RefreshResult.unreachable();
     }
   }
+}
+
+/// How a refresh attempt ended.
+class _RefreshResult {
+  const _RefreshResult.ok()
+    : refreshed = true,
+      rejected = false,
+      errorCode = null;
+
+  /// The server refused the refresh token — the session is over.
+  const _RefreshResult.rejected(this.errorCode)
+    : refreshed = false,
+      rejected = true;
+
+  /// The refresh could not be completed; says nothing about the session.
+  const _RefreshResult.unreachable()
+    : refreshed = false,
+      rejected = false,
+      errorCode = null;
+
+  final bool refreshed;
+  final bool rejected;
+  final String? errorCode;
 }

@@ -13,6 +13,7 @@ class Profile {
     required this.isActive,
     required this.createdAt,
     required this.updatedAt,
+    this.logoUrl,
   });
 
   final String id;
@@ -32,6 +33,10 @@ class Profile {
   /// Local time.
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// The invoice logo: a PNG of at most 500×100 px and 200 KB.
+  /// Null when none has been uploaded.
+  final String? logoUrl;
 
   String get fullName => '$firstName $lastName'.trim();
 

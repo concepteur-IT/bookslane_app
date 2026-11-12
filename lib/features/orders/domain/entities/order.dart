@@ -53,10 +53,14 @@ class PlacedOrder {
     required this.subtotal,
     required this.discountAmount,
     required this.total,
+    this.placedAt,
   });
 
   final String id;
   final String orderNumber;
+
+  /// Local time; null if the server did not say.
+  final DateTime? placedAt;
   final double subtotal;
   final double discountAmount;
   final double total;

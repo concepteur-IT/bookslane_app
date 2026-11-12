@@ -82,5 +82,7 @@
 	<string>Bookslane needs access to your photos so you can pick a cover image for a book.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Bookslane needs access to your camera so you can photograph a book cover.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Bookslane connects to your Bluetooth printer to print invoices.</string>
 </dict>
 </plist>

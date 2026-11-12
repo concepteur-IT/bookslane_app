@@ -11,6 +11,7 @@
 /// in that feature's own `presentation/widgets/` folder instead.
 library;
 
+export 'add_pill_button.dart';
 export 'anchored_panel.dart';
 export 'app_dropdown_field.dart';
 export 'app_search_field.dart';

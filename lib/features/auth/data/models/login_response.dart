@@ -9,7 +9,8 @@ import 'package:bookslane_app/features/auth/data/models/user_model.dart';
 ///   "refresh_token": "...",
 ///   "token_type": "Bearer",
 ///   "expires_in": 900,
-///   "user": { "id": "...", "email": "..." }
+///   "user": { "id": "...", "email": "..." },
+///   "session": { "device_name": "Pixel 7", "since": "2026-10-28T11:13:38.160Z" }
 /// }
 /// ```
 ///
@@ -22,6 +23,7 @@ class LoginResponse {
     required this.user,
     this.tokenType = 'Bearer',
     this.expiresIn,
+    this.session,
   });
 
   final String accessToken;
@@ -32,6 +34,9 @@ class LoginResponse {
   /// Access-token lifetime in seconds. Useful later for refreshing early
   /// rather than waiting for a 401.
   final int? expiresIn;
+
+  /// Which device this session is for; absent on older servers.
+  final SessionSummary? session;
 
   factory LoginResponse.fromJson(Map<String, dynamic> json) {
     final user = json['user'];
@@ -45,6 +50,27 @@ class LoginResponse {
       tokenType: json['token_type'] as String? ?? 'Bearer',
       expiresIn: json['expires_in'] as int?,
       user: UserModel.fromJson(user),
+      session: SessionSummary.tryParse(json['session']),
+    );
+  }
+}
+
+/// The `session` object of the login/refresh response.
+class SessionSummary {
+  const SessionSummary({this.deviceName, this.since});
+
+  final String? deviceName;
+
+  /// When this device signed in (UTC instant — show it in IST).
+  final DateTime? since;
+
+  static SessionSummary? tryParse(Object? json) {
+    if (json is! Map) return null;
+    final name = json['device_name'];
+    final since = json['since'];
+    return SessionSummary(
+      deviceName: name is String ? name : null,
+      since: since is String ? DateTime.tryParse(since)?.toUtc() : null,
     );
   }
 }
