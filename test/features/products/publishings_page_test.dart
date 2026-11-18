@@ -2,6 +2,9 @@ import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
+import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
@@ -9,6 +12,8 @@ import 'package:bookslane_app/features/products/presentation/pages/publishings_p
 import 'package:bookslane_app/features/products/presentation/widgets/product_card.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_details_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_quill/flutter_quill.dart'
+    show FlutterQuillLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -22,6 +27,17 @@ Product _product({int id = 3244, String name = 'Baitalik', int stock = 12}) =>
       stock: stock,
       isActive: true,
     );
+
+/// Only the categories call is used (by the edit form's dropdown).
+class _FakeBooks implements BooksRepository {
+  @override
+  Future<List<BookCategory>> fetchCategories() async => const [
+    BookCategory(id: 962, name: 'Fiction'),
+  ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class FakeProductsRepository implements ProductsRepository {
   @override
@@ -85,6 +101,45 @@ class FakeProductsRepository implements ProductsRepository {
     );
   }
 
+  /// Every edit the form saved: the book's id and the draft sent.
+  final List<({int productId, ProductDraft draft})> updates = [];
+
+  @override
+  Future<EditableProduct> fetchForEdit(int productId) async {
+    final p = items.firstWhere((p) => p.id == productId);
+    return EditableProduct(
+      id: p.id,
+      isbn: '',
+      name: p.name,
+      shortDescription: 'Short',
+      longDescription: 'Long',
+      resourceType: ResourceType.author,
+      resourceName: p.author,
+      categoryId: 962,
+      language: 'BN',
+      active: p.isActive,
+      pageNumber: 0,
+      price: p.price,
+      offeredPrice: p.price,
+      quantity: p.stock,
+      binding: '',
+      width: 0,
+      height: 0,
+      length: 0,
+      weight: 0,
+      images: const [
+        ProductImage(path: '2025/01/a.jpg'),
+        ProductImage(path: '2025/01/b.jpg'),
+      ],
+    );
+  }
+
+  @override
+  Future<void> updateProduct(int productId, ProductDraft draft) async {
+    if (failure != null) throw failure!;
+    updates.add((productId: productId, draft: draft));
+  }
+
   @override
   Future<Product> updateQuantity({
     required int productId,
@@ -109,9 +164,15 @@ Future<void> pumpPage(
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
-    Provider<ProductsRepository>.value(
-      value: repository,
+    MultiProvider(
+      providers: [
+        Provider<ProductsRepository>.value(value: repository),
+        Provider<BooksRepository>.value(value: _FakeBooks()),
+      ],
       child: MaterialApp(
+        localizationsDelegates:
+            FlutterQuillLocalizations.localizationsDelegates,
+        supportedLocales: FlutterQuillLocalizations.supportedLocales,
         theme: AppTheme.light,
         home: const Scaffold(body: PublishingsPage()),
       ),
@@ -176,18 +237,48 @@ void main() {
     expect(find.byType(ProductDetailsDialog), findsNothing);
   });
 
-  testWidgets('the edit button opens the form with the current quantity', (
+  Future<void> openEdit(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Edit book'));
+    await tester.pumpAndSettle();
+  }
+
+  Finder quantityField() => find.byWidgetPredicate(
+    (w) => w is AppTextField && w.hintText == 'e.g. 25 (or -5 to remove)',
+  );
+
+  /// The edit form is a lazy ListView: scroll until [target] is built.
+  Future<void> reveal(WidgetTester tester, Finder target) async {
+    await tester.scrollUntilVisible(
+      target,
+      300,
+      scrollable: find
+          .descendant(of: find.byType(Form), matching: find.byType(Scrollable))
+          .first,
+    );
+    await tester.ensureVisible(target.first);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> save(WidgetTester tester) async {
+    await reveal(tester, find.text('SAVE CHANGES'));
+    await tester.tap(find.text('SAVE CHANGES'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the pencil opens the full edit form, pre-filled', (
     tester,
   ) async {
     await pumpPage(tester, FakeProductsRepository());
+    await openEdit(tester);
 
-    await tester.tap(find.byTooltip('Edit quantity'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Update quantity'), findsOneWidget);
+    expect(find.text('Edit book'), findsOneWidget);
+    expect(find.text('Baitalik'), findsWidgets);
+    await reveal(tester, find.text('CURRENT QUANTITY'));
     expect(find.text('CURRENT QUANTITY'), findsOneWidget);
-    expect(find.text('12'), findsOneWidget); // the old quantity, read-only
+    expect(find.text('12'), findsWidgets); // the old quantity, read-only
     expect(find.text('QUANTITY TO ADD'), findsOneWidget);
+    await reveal(tester, find.text('SAVE CHANGES'));
+    expect(find.text('SAVE CHANGES'), findsOneWidget);
   });
 
   testWidgets('adding to stock previews and saves the combined total', (
@@ -195,24 +286,66 @@ void main() {
   ) async {
     final repository = FakeProductsRepository();
     await pumpPage(tester, repository);
+    await openEdit(tester);
 
-    await tester.tap(find.byTooltip('Edit quantity'));
+    await reveal(tester, quantityField());
+    await tester.enterText(quantityField(), '25');
     await tester.pumpAndSettle();
+    expect(find.text('37'), findsOneWidget); // 12 + 25, before saving
 
-    await tester.enterText(find.byType(TextFormField), '25');
+    await save(tester);
+
+    expect(repository.updates.single.productId, 3244);
+    expect(repository.updates.single.draft.quantity, 37);
+    expect(repository.updates.single.draft.images, isEmpty); // keeps pictures
+    expect(find.text('Baitalik updated.'), findsOneWidget);
+  });
+
+  testWidgets('saved pictures are kept unless deleted with the x', (
+    tester,
+  ) async {
+    final repository = FakeProductsRepository();
+    await pumpPage(tester, repository);
+    await openEdit(tester);
+
+    await reveal(tester, find.textContaining('Tap × to delete'));
+    expect(find.byKey(const Key('delete-saved-image')), findsNWidgets(2));
+    await tester.tap(find.byKey(const Key('delete-saved-image')).first);
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('delete-saved-image')), findsOneWidget);
 
-    // 12 on hand + 25 added = 37, shown before saving.
-    expect(find.text('37'), findsOneWidget);
+    await save(tester);
 
-    await tester.tap(find.text('SAVE QUANTITY'));
+    expect(repository.updates.single.draft.keepImages, ['2025/01/b.jpg']);
+    expect(repository.updates.single.draft.images, isEmpty);
+  });
+
+  testWidgets('deleting every picture without adding one is refused', (
+    tester,
+  ) async {
+    final repository = FakeProductsRepository();
+    await pumpPage(tester, repository);
+    await openEdit(tester);
+
+    await reveal(tester, find.textContaining('Tap × to delete'));
+    await tester.tap(find.byKey(const Key('delete-saved-image')).first);
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('delete-saved-image')).first);
+    await tester.pumpAndSettle();
+    await save(tester);
 
-    expect(repository.writes.single.productId, 3244);
-    expect(repository.writes.single.quantity, 37);
-    // The row updates in place.
-    expect(find.text('37 in stock'), findsOneWidget);
-    expect(find.text('Baitalik now has 37 in stock.'), findsOneWidget);
+    expect(repository.updates, isEmpty);
+    expect(find.text('A book needs at least one picture.'), findsOneWidget);
+  });
+
+  testWidgets('editing without touching the quantity keeps it', (tester) async {
+    final repository = FakeProductsRepository();
+    await pumpPage(tester, repository);
+    await openEdit(tester);
+
+    await save(tester);
+
+    expect(repository.updates.single.draft.quantity, 12);
   });
 
   testWidgets('a negative addition is allowed while the total stays valid', (
@@ -220,14 +353,13 @@ void main() {
   ) async {
     final repository = FakeProductsRepository();
     await pumpPage(tester, repository);
+    await openEdit(tester);
 
-    await tester.tap(find.byTooltip('Edit quantity'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), '-5');
-    await tester.tap(find.text('SAVE QUANTITY'));
-    await tester.pumpAndSettle();
+    await reveal(tester, quantityField());
+    await tester.enterText(quantityField(), '-5');
+    await save(tester);
 
-    expect(repository.writes.single.quantity, 7);
+    expect(repository.updates.single.draft.quantity, 7);
   });
 
   testWidgets('a total below zero is refused before any request', (
@@ -235,28 +367,14 @@ void main() {
   ) async {
     final repository = FakeProductsRepository();
     await pumpPage(tester, repository);
+    await openEdit(tester);
 
-    await tester.tap(find.byTooltip('Edit quantity'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), '-50');
-    await tester.tap(find.text('SAVE QUANTITY'));
-    await tester.pumpAndSettle();
+    await reveal(tester, quantityField());
+    await tester.enterText(quantityField(), '-50');
+    await save(tester);
 
     expect(find.text('That would leave stock below zero'), findsOneWidget);
-    expect(repository.writes, isEmpty);
-  });
-
-  testWidgets('an empty box is refused', (tester) async {
-    final repository = FakeProductsRepository();
-    await pumpPage(tester, repository);
-
-    await tester.tap(find.byTooltip('Edit quantity'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('SAVE QUANTITY'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Enter a quantity to add'), findsOneWidget);
-    expect(repository.writes, isEmpty);
+    expect(repository.updates, isEmpty);
   });
 
   testWidgets('a failed save shows the message and keeps the form open', (
@@ -264,24 +382,22 @@ void main() {
   ) async {
     final repository = FakeProductsRepository();
     await pumpPage(tester, repository);
-
-    await tester.tap(find.byTooltip('Edit quantity'));
-    await tester.pumpAndSettle();
+    await openEdit(tester);
 
     repository.failure = const ApiFailure(
       'The product catalogue is temporarily unavailable.',
       errorCode: 'CATALOGUE_UNAVAILABLE',
       statusCode: 503,
     );
-    await tester.enterText(find.byType(TextFormField), '5');
-    await tester.tap(find.text('SAVE QUANTITY'));
-    await tester.pumpAndSettle();
+    await reveal(tester, quantityField());
+    await tester.enterText(quantityField(), '5');
+    await save(tester);
 
     expect(
       find.text('The product catalogue is temporarily unavailable.'),
       findsOneWidget,
     );
-    expect(find.text('Update quantity'), findsOneWidget); // still open
+    expect(find.text('Edit book'), findsOneWidget); // still open
   });
 
   testWidgets('a failed load offers a retry', (tester) async {
@@ -297,41 +413,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ProductCard), findsOneWidget);
-  });
-
-  testWidgets('the form fits above the keyboard on a short screen', (
-    tester,
-  ) async {
-    // A small phone — 360x640, smaller than the device this was first seen on.
-    tester.view.physicalSize = const Size(360 * 3, 640 * 3);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(
-      Provider<ProductsRepository>.value(
-        value: FakeProductsRepository(),
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: const Scaffold(body: PublishingsPage()),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Edit quantity'));
-    await tester.pumpAndSettle();
-    expect(find.text('Update quantity'), findsOneWidget);
-
-    // The keyboard comes up: half the screen disappears under it.
-    tester.view.viewInsets = const FakeViewPadding(bottom: 320 * 3);
-    await tester.pumpAndSettle();
-
-    // No RenderFlex overflow, and the form still works.
-    expect(tester.takeException(), isNull);
-    await tester.enterText(find.byType(TextFormField), '25');
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.text('37'), findsOneWidget); // the preview still updates
   });
 
   testWidgets('the filter overlay is live, and applying refetches', (

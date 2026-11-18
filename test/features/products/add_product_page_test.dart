@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_quill/flutter_quill.dart'
+    show FlutterQuillLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -106,6 +108,9 @@ void main() {
     tall(t);
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates:
+            FlutterQuillLocalizations.localizationsDelegates,
+        supportedLocales: FlutterQuillLocalizations.supportedLocales,
         home: AddProductPage(
           loadCategories: () async => const [
             BookCategory(id: 967, name: 'Literature'),
@@ -128,6 +133,9 @@ void main() {
     tall(t);
     await t.pumpWidget(
       MaterialApp(
+        localizationsDelegates:
+            FlutterQuillLocalizations.localizationsDelegates,
+        supportedLocales: FlutterQuillLocalizations.supportedLocales,
         home: AddProductPage(
           loadCategories: () async => const [],
           imagePicker: _pick,

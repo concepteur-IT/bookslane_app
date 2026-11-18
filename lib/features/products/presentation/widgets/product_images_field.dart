@@ -5,22 +5,35 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 
 /// Up to [ProductDraft.maxImages] product pictures, at least
 /// [ProductDraft.minImages]. The first is the cover.
 class ProductImagesField extends FormField<List<XFile>> {
-  ProductImagesField({super.key, required this.onChanged, this.picker})
-    : super(
-        initialValue: const [],
-        validator: (files) =>
-            (files ?? const []).length < ProductDraft.minImages
-            ? 'Add at least ${ProductDraft.minImages} image'
-            : null,
-        builder: (state) => _View(state: state as _State),
-      );
+  ProductImagesField({
+    super.key,
+    required this.onChanged,
+    this.picker,
+    this.isRequired = true,
+    this.maxImages = ProductDraft.maxImages,
+  }) : super(
+         initialValue: const [],
+         validator: (files) =>
+             isRequired && (files ?? const []).length < ProductDraft.minImages
+             ? 'Add at least ${ProductDraft.minImages} image'
+             : null,
+         builder: (state) => _View(state: state as _State),
+       );
 
   final ValueChanged<List<XFile>> onChanged;
+
+  /// False when editing: no pictures chosen keeps the book's current ones.
+  final bool isRequired;
+
+  /// How many pictures can still be added; less than the usual three when the
+  /// book already keeps some.
+  final int maxImages;
 
   /// Test seam: replaces the gallery/camera picker.
   final Future<XFile?> Function(ImageSource source)? picker;
@@ -43,7 +56,7 @@ class _State extends FormFieldState<List<XFile>> {
   }
 
   Future<void> add() async {
-    if (files.length >= ProductDraft.maxImages) return;
+    if (files.length >= widget.maxImages) return;
     FocusScope.of(context).unfocus();
 
     final source = await showModalBottomSheet<ImageSource>(
@@ -101,7 +114,7 @@ class _View extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final files = state.files;
-    final canAdd = files.length < ProductDraft.maxImages;
+    final canAdd = files.length < state.widget.maxImages;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +171,7 @@ class _View extends StatelessWidget {
                   ),
                 )
               : Text(
-                  '${files.length}/${ProductDraft.maxImages} · first image is the cover',
+                  '${files.length}/${state.widget.maxImages} new · first image is the cover',
                   style: AppTypography.caption,
                 ),
         ),
@@ -224,6 +237,77 @@ class _Thumb extends StatelessWidget {
             top: 2,
             child: InkWell(
               onTap: onRemove,
+              child: const CircleAvatar(
+                radius: 11,
+                backgroundColor: Colors.black54,
+                child: Icon(Icons.close_rounded, size: 14, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A picture the book already has, with a × to delete it.
+class SavedImageThumb extends StatelessWidget {
+  const SavedImageThumb({
+    super.key,
+    required this.image,
+    required this.isCover,
+    required this.onDelete,
+  });
+
+  final ProductImage image;
+  final bool isCover;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = image.url;
+    return SizedBox(
+      width: 96,
+      height: 96,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(
+            borderRadius: AppRadius.mdAll,
+            child: url == null
+                ? Container(color: AppColors.dividerColor)
+                : Image.network(
+                    url,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        Container(color: AppColors.dividerColor),
+                  ),
+          ),
+          if (isCover)
+            Positioned(
+              left: 4,
+              bottom: 4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'COVER',
+                  style: AppTypography.caption.copyWith(
+                    color: Colors.white,
+                    fontSize: 9,
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            right: 2,
+            top: 2,
+            child: InkWell(
+              key: const Key('delete-saved-image'),
+              onTap: onDelete,
               child: const CircleAvatar(
                 radius: 11,
                 backgroundColor: Colors.black54,

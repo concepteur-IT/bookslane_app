@@ -23,6 +23,7 @@ export 'pagination_bar.dart';
 export 'cta_button.dart';
 export 'dynamic_filter_panel.dart';
 export 'field_label.dart';
+export 'html_editor_field.dart';
 export 'image_picker_field.dart';
 export 'inner_page_app_bar.dart';
 export 'list_toolbar.dart';

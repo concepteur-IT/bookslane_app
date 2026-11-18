@@ -22,6 +22,26 @@ class CheckoutProvider extends ChangeNotifier {
   bool _isPlacing = false;
   PlacedOrder? _lastOrder;
 
+  PaymentMethod? _paymentMethod;
+
+  /// Cash or QR — chosen on the checkout page before Continue.
+  PaymentMethod? get paymentMethod => _paymentMethod;
+  void choosePayment(PaymentMethod method) {
+    if (_paymentMethod == method) return;
+    _paymentMethod = method;
+    notifyListeners();
+  }
+
+  /// Past customers matching [query], for the form's suggestions. A failed
+  /// lookup just means no suggestions — typing by hand always works.
+  Future<List<CustomerSuggestion>> searchCustomers(String query) async {
+    try {
+      return await repository.searchCustomers(query);
+    } on ApiFailure {
+      return const [];
+    }
+  }
+
   CustomerDetails? _customer;
   String? _customerId;
 
@@ -136,6 +156,7 @@ class CheckoutProvider extends ChangeNotifier {
         _items,
         customerId: customerId,
         discount: _discount,
+        paymentMethod: _paymentMethod ?? PaymentMethod.qr,
       );
       _lastOrder = order;
       _lastInvoice = _invoiceFor(order);

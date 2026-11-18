@@ -31,6 +31,7 @@ import 'package:bookslane_app/features/shop/data/repositories/shop_repository_im
 import 'package:bookslane_app/features/shop/domain/repositories/shop_repository.dart';
 import 'package:bookslane_app/features/products/data/repositories/products_repository_impl.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
+import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -147,6 +148,9 @@ class _BooksLaneState extends State<BooksLane> {
         navigatorKey: _navigatorKey,
         title: AppConstants.appName,
         debugShowCheckedModeBanner: false,
+        // The rich-text editor's toolbar needs its own strings.
+        localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
+        supportedLocales: FlutterQuillLocalizations.supportedLocales,
         // Every colour, type style, radius and motion token lives in
         // lib/core/theme - never style a widget with a raw value.
         theme: AppTheme.light,

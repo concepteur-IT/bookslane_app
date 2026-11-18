@@ -4,11 +4,13 @@ import 'package:provider/provider.dart';
 
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
+import 'package:bookslane_app/features/orders/domain/entities/order.dart';
 import 'package:bookslane_app/features/orders/presentation/pages/customer_details_page.dart';
 import 'package:bookslane_app/features/orders/presentation/providers/checkout_provider.dart';
 
-/// Checkout: the books being bought, a discount field, the totals, and
-/// Continue — which asks for the customer's details.
+/// Checkout: the books being bought, a discount field, the totals, how the
+/// customer pays (Cash or QR code — one must be chosen) and Continue, which
+/// asks for the customer's details.
 ///
 /// Expects a [CheckoutProvider] above it.
 class CheckoutPage extends StatefulWidget {
@@ -96,6 +98,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ],
                     ),
                   ),
+                  const SizedBox(height: AppSpacing.md),
+                  const _PaymentCard(),
                 ],
               ),
             ),
@@ -104,7 +108,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
               padding: const EdgeInsets.all(AppSpacing.md),
               child: CtaButton(
                 label: 'Continue',
-                onPressed: lines.isEmpty ? null : _continue,
+                onPressed: lines.isEmpty || checkout.paymentMethod == null
+                    ? null
+                    : _continue,
               ),
             ),
           ],
@@ -291,6 +297,110 @@ class _DiscountCard extends StatelessWidget {
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// Cash or QR code: exactly one, nothing preselected, so the seller always
+/// makes the choice. Cash skips the QR screen; QR shows it.
+class _PaymentCard extends StatelessWidget {
+  const _PaymentCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final checkout = context.watch<CheckoutProvider>();
+
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Payment method',
+            style: AppTypography.titleMedium.copyWith(
+              color: AppColors.headingText,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(
+            children: [
+              for (final method in PaymentMethod.values) ...[
+                if (method != PaymentMethod.values.first)
+                  const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _PaymentOption(
+                    method: method,
+                    selected: checkout.paymentMethod == method,
+                    onTap: () => checkout.choosePayment(method),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (checkout.paymentMethod == null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Text(
+                'Choose Cash or QR code to continue.',
+                style: AppTypography.caption,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PaymentOption extends StatelessWidget {
+  const _PaymentOption({
+    required this.method,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PaymentMethod method;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = method == PaymentMethod.cash
+        ? Icons.payments_outlined
+        : Icons.qr_code_2_rounded;
+
+    return InkWell(
+      key: Key('payment-${method.value}'),
+      onTap: onTap,
+      borderRadius: AppRadius.mdAll,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.ctaBackground.withValues(alpha: 0.08)
+              : AppColors.inputBackground,
+          borderRadius: AppRadius.mdAll,
+          border: Border.all(
+            color: selected ? AppColors.ctaBackground : AppColors.inputBorder,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              color: selected
+                  ? AppColors.ctaBackground
+                  : AppColors.inputPrefixIcon,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              method.label,
+              style: AppTypography.titleMedium.copyWith(
+                color: selected ? AppColors.ctaBackground : null,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

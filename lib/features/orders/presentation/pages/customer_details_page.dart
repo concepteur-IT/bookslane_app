@@ -8,10 +8,17 @@ import 'package:bookslane_app/features/orders/domain/entities/order.dart';
 import 'package:bookslane_app/features/orders/presentation/pages/order_success_page.dart';
 import 'package:bookslane_app/features/orders/presentation/pages/qr_payment_page.dart';
 import 'package:bookslane_app/features/orders/presentation/providers/checkout_provider.dart';
+import 'package:bookslane_app/features/orders/presentation/widgets/customer_suggest_field.dart';
 
 /// Who the order is for: name and mobile (required), email and address
-/// (optional). **Place order** saves the customer, then opens the QR payment
-/// screen; what happens there decides the rest:
+/// (optional). Typing in Name or Mobile suggests past customers; picking one
+/// fills the other fields too.
+///
+/// **Place order** saves the customer, then depends on how the customer pays:
+///
+/// * Cash — the order is placed straight away and the thank-you screen opens
+///   with the invoice (share / print).
+/// * QR code — the QR payment screen opens; what happens there decides the rest:
 ///
 /// * Done — the order is placed, thank-you screen.
 /// * Cancel — back to checkout (the details are kept for next time).
@@ -31,6 +38,8 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
   late final TextEditingController _mobile;
   late final TextEditingController _email;
   late final TextEditingController _address;
+  final _nameFocus = FocusNode();
+  final _mobileFocus = FocusNode();
 
   bool _isSaving = false;
 
@@ -51,6 +60,8 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
     _mobile.dispose();
     _email.dispose();
     _address.dispose();
+    _nameFocus.dispose();
+    _mobileFocus.dispose();
     super.dispose();
   }
 
@@ -60,6 +71,18 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
   static final RegExp _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   String _cleanMobile(String raw) => raw.replaceAll(RegExp(r'[\s\-.()]'), '');
+
+  /// A picked suggestion fills every field, whichever one was being typed in.
+  void _fillFrom(CustomerSuggestion customer) {
+    setState(() {
+      _name.text = customer.name;
+      _mobile.text = customer.mobile;
+      _email.text = customer.email;
+      _address.text = customer.address;
+    });
+    // The form was probably showing "required" errors; the data is valid now.
+    _formKey.currentState?.validate();
+  }
 
   Future<void> _placeOrder() async {
     if (!_formKey.currentState!.validate()) return;
@@ -85,6 +108,31 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
     }
     if (!mounted) return;
     setState(() => _isSaving = false);
+
+    // Cash: nothing to wait for — place the order and show the invoice.
+    if (checkout.paymentMethod == PaymentMethod.cash) {
+      setState(() => _isSaving = true);
+      try {
+        await checkout.placeOrder();
+      } on ApiFailure catch (failure) {
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        AppToast.error(context, failure.message);
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      await navigator.pushAndRemoveUntil(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderSuccessPage(
+            order: checkout.lastOrder!,
+            invoice: checkout.lastInvoice,
+          ),
+        ),
+        (route) => route.isFirst,
+      );
+      return;
+    }
 
     final choice = await navigator.push<QrChoice>(
       MaterialPageRoute<QrChoice>(
@@ -143,8 +191,12 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
                   padding: const EdgeInsets.all(AppSpacing.md),
                   children: [
                     const FieldLabel('Name', isRequired: true),
-                    AppTextField(
+                    CustomerSuggestField(
                       controller: _name,
+                      focusNode: _nameFocus,
+                      search: context.read<CheckoutProvider>().searchCustomers,
+                      onSelected: _fillFrom,
+                      displayText: (c) => c.name,
                       hintText: 'Customer name',
                       prefixIcon: Icons.person_outline_rounded,
                       textCapitalization: TextCapitalization.words,
@@ -156,8 +208,12 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
                     ),
                     const SizedBox(height: AppSpacing.fieldGap),
                     const FieldLabel('Mobile no', isRequired: true),
-                    AppTextField(
+                    CustomerSuggestField(
                       controller: _mobile,
+                      focusNode: _mobileFocus,
+                      search: context.read<CheckoutProvider>().searchCustomers,
+                      onSelected: _fillFrom,
+                      displayText: (c) => c.mobile,
                       hintText: 'Mobile number',
                       prefixIcon: Icons.phone_outlined,
                       keyboardType: TextInputType.phone,

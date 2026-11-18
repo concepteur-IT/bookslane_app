@@ -3,6 +3,7 @@ import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/presentation/pages/book_list_page.dart';
 import 'package:bookslane_app/features/books/presentation/pages/books_hub_page.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
@@ -88,6 +89,14 @@ void main() {
 }
 
 class _FakeProducts implements ProductsRepository {
+  @override
+  Future<EditableProduct> fetchForEdit(int productId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> updateProduct(int productId, ProductDraft draft) =>
+      throw UnimplementedError();
+
   @override
   Future<int> createProduct(ProductDraft draft) async => 1;
 

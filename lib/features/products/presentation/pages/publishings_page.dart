@@ -8,6 +8,7 @@ import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/presentation/pages/add_product_page.dart';
@@ -15,7 +16,6 @@ import 'package:bookslane_app/features/products/domain/repositories/products_rep
 import 'package:bookslane_app/features/products/presentation/providers/products_provider.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_card.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_details_dialog.dart';
-import 'package:bookslane_app/features/products/presentation/widgets/update_quantity_sheet.dart';
 
 /// My Publishings — the signed-in publisher's catalogue from `/v1/products`.
 ///
@@ -41,27 +41,52 @@ class _PublishingsView extends StatelessWidget {
 
   final VoidCallback? onBack;
 
-  Future<void> _editQuantity(BuildContext context, Product product) async {
+  /// The pencil: opens the full edit form, pre-filled from the server's
+  /// current copy of the book (never from the trimmed list row).
+  Future<void> _editProduct(BuildContext context, Product product) async {
     final provider = context.read<ProductsProvider>();
+    final products = context.read<ProductsRepository>();
+    final categories = context.read<BooksRepository>().fetchCategories;
 
-    final newTotal = await showUpdateQuantitySheet(
-      context: context,
-      product: product,
-      onSubmit: (quantity) async {
-        try {
-          await provider.updateQuantity(
-            productId: product.id,
-            newQuantity: quantity,
-          );
-        } on ApiFailure catch (failure) {
-          if (context.mounted) AppToast.error(context, failure.message);
-          rethrow; // keeps the sheet open with the number intact
-        }
-      },
+    EditableProduct? book;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      ),
+    );
+    try {
+      book = await products.fetchForEdit(product.id);
+    } on ApiFailure catch (failure) {
+      if (context.mounted) AppToast.error(context, failure.message);
+    } finally {
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+    }
+    if (book == null || !context.mounted) return;
+
+    final saved = await Navigator.of(context).push<ProductDraft>(
+      MaterialPageRoute<ProductDraft>(
+        builder: (pageContext) => AddProductPage(
+          initial: book,
+          loadCategories: categories,
+          onSubmit: (draft) async {
+            try {
+              await products.updateProduct(product.id, draft);
+            } on ApiFailure catch (failure) {
+              if (pageContext.mounted) {
+                AppToast.error(pageContext, failure.message);
+              }
+              rethrow; // keeps the form open with everything typed in
+            }
+          },
+        ),
+      ),
     );
 
-    if (newTotal != null && context.mounted) {
-      AppToast.success(context, '${product.name} now has $newTotal in stock.');
+    if (saved != null) {
+      unawaited(provider.refresh());
+      if (context.mounted) AppToast.success(context, '${saved.name} updated.');
     }
   }
 
@@ -128,7 +153,7 @@ class _PublishingsView extends StatelessWidget {
           ),
 
           Expanded(
-            child: _Body(provider: provider, onEdit: _editQuantity),
+            child: _Body(provider: provider, onEdit: _editProduct),
           ),
         ],
       ),

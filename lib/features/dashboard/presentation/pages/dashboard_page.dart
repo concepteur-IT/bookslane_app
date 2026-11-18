@@ -35,6 +35,24 @@ class _DashboardPageState extends State<DashboardPage> {
   /// is dropped on sign-out (this page is replaced by the sign-in screen).
   final CartProvider _cart = CartProvider();
 
+  /// Bumped whenever the cart is emptied (an order was placed or cancelled), so
+  /// the Shop is rebuilt and refetched — the server has just changed stock, and
+  /// the list must never show the quantities from before the order.
+  int _shopGeneration = 0;
+  bool _cartWasEmpty = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _cart.addListener(_onCartChanged);
+  }
+
+  void _onCartChanged() {
+    final emptied = _cart.isEmpty && !_cartWasEmpty;
+    _cartWasEmpty = _cart.isEmpty;
+    if (emptied && mounted) setState(() => _shopGeneration++);
+  }
+
   /// The Shop is the third tab.
   static const int _shopIndex = 2;
 
@@ -115,7 +133,7 @@ class _DashboardPageState extends State<DashboardPage> {
               source: _bookSource!,
               onBack: () => setState(() => _bookSource = null),
             ),
-    _shopIndex => const ShopPage(),
+    _shopIndex => ShopPage(key: ValueKey(_shopGeneration)),
     3 => const OrdersPage(),
     _ => const ProfilePage(),
   };
@@ -190,6 +208,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   void dispose() {
+    _cart.removeListener(_onCartChanged);
     _cart.dispose();
     super.dispose();
   }

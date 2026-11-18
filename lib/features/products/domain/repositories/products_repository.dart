@@ -1,4 +1,5 @@
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 
@@ -32,4 +33,11 @@ abstract interface class ProductsRepository {
   /// Adds a book to the signed-in publisher's imprint in thinkerslane and
   /// returns its id.
   Future<int> createProduct(ProductDraft draft);
+
+  /// One of the publisher's books with every editable field.
+  Future<EditableProduct> fetchForEdit(int productId);
+
+  /// Saves an edit. [draft] has every field; its `images` are empty to keep
+  /// the current pictures, or 1–3 files to replace them.
+  Future<void> updateProduct(int productId, ProductDraft draft);
 }

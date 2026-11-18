@@ -19,10 +19,31 @@ class OrdersRemoteDataSource {
     return jsonString(_asJsonObject(response.data)['id']);
   }
 
+  Future<List<CustomerSuggestion>> searchCustomers(String query) async {
+    final response = await apiClient.dio.get<dynamic>(
+      '${ApiEndpoints.customers}/search',
+      queryParameters: {'q': query},
+    );
+    final data = response.data;
+    if (data is! List) return const [];
+    return [
+      for (final item in data)
+        if (item is Map<String, dynamic>)
+          CustomerSuggestion(
+            id: jsonString(item['id']),
+            name: jsonString(item['name']),
+            mobile: jsonString(item['mobile']),
+            email: jsonString(item['email']),
+            address: jsonString(item['address']),
+          ),
+    ];
+  }
+
   Future<PlacedOrder> placeOrder(
     List<OrderItemRequest> items, {
     required String customerId,
     double discount = 0,
+    PaymentMethod paymentMethod = PaymentMethod.qr,
   }) async {
     final response = await apiClient.dio.post<dynamic>(
       ApiEndpoints.orders,
@@ -31,6 +52,7 @@ class OrdersRemoteDataSource {
         'items': [for (final item in items) item.toJson()],
         // The API takes at most two decimals.
         'discount_amount': double.parse(discount.toStringAsFixed(2)),
+        'payment_method': paymentMethod.value,
       },
     );
     return placedOrderFromJson(_asJsonObject(response.data));

@@ -12,6 +12,7 @@ import 'package:bookslane_app/features/books/presentation/pages/book_list_page.d
 import 'package:bookslane_app/features/books/presentation/pages/books_hub_page.dart';
 import 'package:bookslane_app/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:bookslane_app/features/dashboard/presentation/widgets/home_tab.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
@@ -93,6 +94,14 @@ class _StubShop implements ShopRepository {
 }
 
 class _StubProducts implements ProductsRepository {
+  @override
+  Future<EditableProduct> fetchForEdit(int productId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> updateProduct(int productId, ProductDraft draft) =>
+      throw UnimplementedError();
+
   @override
   Future<int> createProduct(ProductDraft draft) async => 1;
 

@@ -5,8 +5,10 @@ import 'package:image_picker/image_picker.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_images_field.dart';
+import 'package:bookslane_app/features/products/presentation/widgets/update_quantity_sheet.dart';
 
 /// The form for adding a product to thinkerslane.
 ///
@@ -14,16 +16,24 @@ import 'package:bookslane_app/features/products/presentation/widgets/product_ima
 /// SEO fields are not asked for — [ProductDraft.toPayload] derives them. On a
 /// valid submit it awaits [onSubmit] (the caller sends it to app-api) and pops
 /// with the [ProductDraft]. If [onSubmit] throws the form stays as it was.
+///
+/// Given an [initial] book it becomes the Edit form: every field is pre-filled,
+/// the pictures are optional (none chosen keeps the current ones), and the
+/// quantity shows what is on hand now with a "quantity to add" entry.
 class AddProductPage extends StatefulWidget {
   const AddProductPage({
     super.key,
     required this.loadCategories,
     this.onSubmit,
     this.imagePicker,
+    this.initial,
   });
 
   final Future<List<BookCategory>> Function() loadCategories;
   final Future<void> Function(ProductDraft draft)? onSubmit;
+
+  /// The book being edited; null when adding.
+  final EditableProduct? initial;
 
   /// Test seam for [ProductImagesField].
   final Future<XFile?> Function(ImageSource source)? imagePicker;
@@ -37,8 +47,11 @@ class _AddProductPageState extends State<AddProductPage> {
 
   final _isbn = TextEditingController();
   final _name = TextEditingController();
-  final _shortDescription = TextEditingController();
-  final _longDescription = TextEditingController();
+
+  /// The descriptions are HTML from the rich-text editors, as thinkerslane
+  /// stores them; empty when nothing was written.
+  String _shortHtml = '';
+  String _longHtml = '';
   final _resourceName = TextEditingController();
   final _price = TextEditingController();
   final _offeredPrice = TextEditingController();
@@ -56,17 +69,41 @@ class _AddProductPageState extends State<AddProductPage> {
   bool _active = true;
   List<XFile> _images = const [];
 
+  /// Edit mode: the saved pictures not yet deleted. Deleting only takes effect
+  /// when the form is saved.
+  late List<ProductImage> _kept = List.of(widget.initial?.images ?? const []);
+
   List<BookCategory> _categories = const [];
   bool _loadingCategories = true;
   bool _submitting = false;
 
+  /// Set once the user picks from the dropdown, so an untouched value that the
+  /// dropdown can't represent (an older book's binding, say) is sent back as is.
+  bool _languageTouched = false;
+  bool _bindingTouched = false;
+
+  EditableProduct? get _initial => widget.initial;
+  bool get _isEdit => _initial != null;
+
   @override
   void initState() {
     super.initState();
+    _prefill();
+    // The "new total" preview follows what is typed.
+    if (_isEdit) _quantity.addListener(() => setState(() {}));
     widget
         .loadCategories()
         .then((value) {
-          if (mounted) setState(() => _categories = value);
+          if (!mounted) return;
+          setState(() {
+            _categories = value;
+            final wanted = _initial?.categoryId;
+            if (wanted != null) {
+              for (final c in value) {
+                if (c.id == wanted) _category = c;
+              }
+            }
+          });
         })
         .catchError((_) {})
         .whenComplete(() {
@@ -74,13 +111,36 @@ class _AddProductPageState extends State<AddProductPage> {
         });
   }
 
+  void _prefill() {
+    final book = _initial;
+    if (book == null) return;
+
+    _isbn.text = book.isbn;
+    _name.text = book.name;
+    _shortHtml = book.shortDescription;
+    _longHtml = book.longDescription;
+    _resourceName.text = book.resourceName;
+    _price.text = _plain(book.price);
+    _offeredPrice.text = _plain(book.offeredPrice);
+    _width.text = book.width > 0 ? _plain(book.width) : '';
+    _height.text = book.height > 0 ? _plain(book.height) : '';
+    _length.text = book.length > 0 ? _plain(book.length) : '';
+    _weight.text = book.weight > 0 ? _plain(book.weight) : '';
+    _pageNumber.text = book.pageNumber > 0 ? '${book.pageNumber}' : '';
+    _resourceType = book.resourceType;
+    _active = book.active;
+    _language = BookLanguage.fromCode(book.language.toLowerCase()) ?? _language;
+    _binding = BookBinding.fromValue(book.binding.toLowerCase());
+  }
+
+  /// 360.0 -> "360", 14.6 -> "14.6".
+  String _plain(double v) => v == v.roundToDouble() ? '${v.round()}' : '$v';
+
   @override
   void dispose() {
     for (final c in [
       _isbn,
       _name,
-      _shortDescription,
-      _longDescription,
       _resourceName,
       _price,
       _offeredPrice,
@@ -128,6 +188,24 @@ class _AddProductPageState extends State<AddProductPage> {
     return null;
   }
 
+  /// app-api caps quantity at 100000.
+  static const int _maxQuantity = 100000;
+
+  /// Edit mode: what the user typed is an amount to add (blank = no change).
+  int get _addition => int.tryParse(_quantity.text.trim()) ?? 0;
+  int get _newTotal => (_initial?.quantity ?? 0) + _addition;
+
+  String? _validateAddition(String? v) {
+    final raw = (v ?? '').trim();
+    if (raw.isEmpty) return null;
+    final addition = int.tryParse(raw);
+    if (addition == null) return 'Enter a whole number';
+    final total = (_initial?.quantity ?? 0) + addition;
+    if (total < 0) return 'That would leave stock below zero';
+    if (total > _maxQuantity) return 'Total cannot exceed $_maxQuantity';
+    return null;
+  }
+
   String? _validateQuantity(String? v) {
     final q = int.tryParse((v ?? '').trim());
     if (q == null) return 'Enter a whole number';
@@ -157,26 +235,47 @@ class _AddProductPageState extends State<AddProductPage> {
       return;
     }
 
+    // The API's limits, which count the HTML tags too.
+    if (_shortHtml.length > 1000) {
+      AppToast.error(context, 'The short description is too long.');
+      return;
+    }
+    if (_longHtml.length > 20000) {
+      AppToast.error(context, 'The long description is too long.');
+      return;
+    }
+
+    if (_isEdit && _kept.isEmpty && _images.isEmpty) {
+      AppToast.error(context, 'A book needs at least one picture.');
+      return;
+    }
+
     final draft = ProductDraft(
       isbn: _isbn.text.replaceAll(RegExp(r'[\s-]'), '').toUpperCase(),
       name: _name.text.trim(),
-      shortDescription: _shortDescription.text.trim(),
-      longDescription: _longDescription.text.trim(),
+      shortDescription: _shortHtml,
+      longDescription: _longHtml,
       pageNumber: int.tryParse(_pageNumber.text.trim()) ?? 0,
       active: _active,
       resourceName: _resourceName.text.trim(),
       resourceType: _resourceType,
       categoryId: _category!.id,
-      language: _language.code.toUpperCase(),
+      subCategoryId: _initial?.subCategoryId,
+      language: !_languageTouched && _isEdit
+          ? _initial!.language
+          : _language.code.toUpperCase(),
       price: double.parse(_price.text.trim()),
       offeredPrice: double.parse(_offeredPrice.text.trim()),
-      quantity: int.parse(_quantity.text.trim()),
+      quantity: _isEdit ? _newTotal : int.parse(_quantity.text.trim()),
       width: _num(_width),
       height: _num(_height),
       length: _num(_length),
       weight: _num(_weight),
-      binding: _binding?.value ?? '',
+      binding: !_bindingTouched && _isEdit
+          ? _initial!.binding
+          : _binding?.value ?? '',
       images: _images,
+      keepImages: _isEdit ? [for (final i in _kept) i.path] : null,
     );
 
     setState(() => _submitting = true);
@@ -218,7 +317,7 @@ class _AddProductPageState extends State<AddProductPage> {
     return Scaffold(
       backgroundColor: AppColors.screenBackground,
       appBar: InnerPageAppBar(
-        title: 'Add book',
+        title: _isEdit ? 'Edit book' : 'Add book',
         onBack: () => Navigator.of(context).maybePop(),
       ),
       body: SafeArea(
@@ -259,22 +358,24 @@ class _AddProductPageState extends State<AddProductPage> {
               ),
               _field(
                 'Short description',
-                AppTextField(
-                  controller: _shortDescription,
+                HtmlEditorField(
+                  key: const Key('short-description'),
+                  initialHtml: _shortHtml,
                   hintText: 'One or two lines',
-                  prefixIcon: Icons.short_text_rounded,
-                  maxLines: 2,
-                  textCapitalization: TextCapitalization.sentences,
+                  minHeight: 80,
+                  enabled: !_submitting,
+                  onChanged: (html) => _shortHtml = html,
                 ),
               ),
               _field(
                 'Long description',
-                AppTextField(
-                  controller: _longDescription,
+                HtmlEditorField(
+                  key: const Key('long-description'),
+                  initialHtml: _longHtml,
                   hintText: 'About the book',
-                  prefixIcon: Icons.notes_rounded,
-                  maxLines: 5,
-                  textCapitalization: TextCapitalization.sentences,
+                  minHeight: 160,
+                  enabled: !_submitting,
+                  onChanged: (html) => _longHtml = html,
                 ),
               ),
               _field(
@@ -327,7 +428,10 @@ class _AddProductPageState extends State<AddProductPage> {
                   labelBuilder: (l) => l.label,
                   hintText: 'Select',
                   prefixIcon: Icons.translate_rounded,
-                  onChanged: (v) => setState(() => _language = v ?? _language),
+                  onChanged: (v) => setState(() {
+                    _language = v ?? _language;
+                    _languageTouched = true;
+                  }),
                 ),
                 required: true,
               ),
@@ -375,19 +479,52 @@ class _AddProductPageState extends State<AddProductPage> {
               ),
 
               _section('Attributes'),
-              _field(
-                'Quantity',
-                AppTextField(
-                  controller: _quantity,
-                  hintText: '20',
-                  prefixIcon: Icons.inventory_2_outlined,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  textInputAction: TextInputAction.next,
-                  validator: _validateQuantity,
+              if (_isEdit) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.fieldGap),
+                  child: QuantityReadOnlyRow(
+                    label: 'CURRENT QUANTITY',
+                    value: '${_initial!.quantity}',
+                  ),
                 ),
-                required: true,
-              ),
+                _field(
+                  'QUANTITY TO ADD',
+                  AppTextField(
+                    controller: _quantity,
+                    hintText: 'e.g. 25 (or -5 to remove)',
+                    prefixIcon: Icons.add_rounded,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      signed: true,
+                    ),
+                    // Digits and a leading minus: removing stock is the same form.
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'^-?\d*')),
+                    ],
+                    textInputAction: TextInputAction.next,
+                    validator: _validateAddition,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.fieldGap),
+                  child: QuantityTotalPreview(
+                    total: _newTotal,
+                    isValid: _newTotal >= 0 && _newTotal <= _maxQuantity,
+                  ),
+                ),
+              ] else
+                _field(
+                  'Quantity',
+                  AppTextField(
+                    controller: _quantity,
+                    hintText: '20',
+                    prefixIcon: Icons.inventory_2_outlined,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    textInputAction: TextInputAction.next,
+                    validator: _validateQuantity,
+                  ),
+                  required: true,
+                ),
               _field(
                 'Pages',
                 AppTextField(
@@ -405,9 +542,14 @@ class _AddProductPageState extends State<AddProductPage> {
                   value: _binding,
                   items: BookBinding.values,
                   labelBuilder: (b) => b.label,
-                  hintText: 'Optional',
+                  hintText: _isEdit && _initial!.binding.isNotEmpty
+                      ? _initial!.binding
+                      : 'Optional',
                   prefixIcon: Icons.bookmark_border_rounded,
-                  onChanged: (v) => setState(() => _binding = v),
+                  onChanged: (v) => setState(() {
+                    _binding = v;
+                    _bindingTouched = true;
+                  }),
                 ),
               ),
               for (final (label, controller, icon) in [
@@ -432,14 +574,43 @@ class _AddProductPageState extends State<AddProductPage> {
                 ),
 
               _section('Images'),
+              if (_isEdit && _kept.isNotEmpty) ...[
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: [
+                    for (var i = 0; i < _kept.length; i++)
+                      SavedImageThumb(
+                        key: ValueKey(_kept[i].path),
+                        image: _kept[i],
+                        isCover: i == 0,
+                        onDelete: () =>
+                            setState(() => _kept = [..._kept]..removeAt(i)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Tap × to delete a saved picture. It is removed when you save.',
+                  style: AppTypography.caption,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               ProductImagesField(
                 picker: widget.imagePicker,
+                isRequired: !_isEdit,
+                maxImages: _isEdit
+                    ? (ProductDraft.maxImages - _kept.length).clamp(
+                        0,
+                        ProductDraft.maxImages,
+                      )
+                    : ProductDraft.maxImages,
                 onChanged: (files) => _images = files,
               ),
 
               const SizedBox(height: AppSpacing.xl),
               CtaButton(
-                label: 'ADD BOOK',
+                label: _isEdit ? 'SAVE CHANGES' : 'ADD BOOK',
                 isLoading: _submitting,
                 onPressed: _submit,
               ),

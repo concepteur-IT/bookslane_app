@@ -20,13 +20,19 @@ class OrdersRepositoryImpl implements OrdersRepository {
     List<OrderItemRequest> items, {
     required String customerId,
     double discount = 0,
+    PaymentMethod paymentMethod = PaymentMethod.qr,
   }) => _guarded(
     () => remoteDataSource.placeOrder(
       items,
       customerId: customerId,
       discount: discount,
+      paymentMethod: paymentMethod,
     ),
   );
+
+  @override
+  Future<List<CustomerSuggestion>> searchCustomers(String query) =>
+      _guarded(() => remoteDataSource.searchCustomers(query));
 
   @override
   Future<OrderPage> fetchOrders({

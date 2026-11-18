@@ -12,12 +12,17 @@ abstract interface class OrdersRepository {
   /// saved before gives the existing customer's id back.
   Future<String> saveCustomer(CustomerDetails customer);
 
+  /// The seller's own past customers whose name or mobile contains [query]
+  /// (2+ characters), for autofilling the customer form. Empty on no match.
+  Future<List<CustomerSuggestion>> searchCustomers(String query);
+
   /// Places the order for [customerId]. [discount] is the flat amount
   /// (rupees) taken off.
   Future<PlacedOrder> placeOrder(
     List<OrderItemRequest> items, {
     required String customerId,
     double discount,
+    PaymentMethod paymentMethod,
   });
 
   /// One page of the signed-in account's orders, narrowed and ordered on the

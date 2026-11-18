@@ -126,7 +126,7 @@ class _UpdateQuantityFormState extends State<_UpdateQuantityForm> {
 
               const SizedBox(height: AppSpacing.lg),
 
-              _ReadOnlyRow(
+              QuantityReadOnlyRow(
                 label: 'CURRENT QUANTITY',
                 value: '${widget.product.stock}',
               ),
@@ -170,7 +170,7 @@ class _UpdateQuantityFormState extends State<_UpdateQuantityForm> {
 
               const SizedBox(height: AppSpacing.md),
 
-              _TotalPreview(
+              QuantityTotalPreview(
                 total: _newTotal,
                 isValid: _addition != null && _newTotal >= 0,
               ),
@@ -207,8 +207,12 @@ class _UpdateQuantityFormState extends State<_UpdateQuantityForm> {
 
 /// The current stock, shown as a field so it reads as part of the form but
 /// clearly cannot be typed into.
-class _ReadOnlyRow extends StatelessWidget {
-  const _ReadOnlyRow({required this.label, required this.value});
+class QuantityReadOnlyRow extends StatelessWidget {
+  const QuantityReadOnlyRow({
+    super.key,
+    required this.label,
+    required this.value,
+  });
 
   final String label;
   final String value;
@@ -238,8 +242,12 @@ class _ReadOnlyRow extends StatelessWidget {
 }
 
 /// "New total" — what will actually be written.
-class _TotalPreview extends StatelessWidget {
-  const _TotalPreview({required this.total, required this.isValid});
+class QuantityTotalPreview extends StatelessWidget {
+  const QuantityTotalPreview({
+    super.key,
+    required this.total,
+    required this.isValid,
+  });
 
   final int total;
   final bool isValid;

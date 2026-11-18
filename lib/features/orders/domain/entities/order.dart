@@ -11,6 +11,35 @@ class OrderItemRequest {
 }
 
 /// Who the order is for, as the seller typed it at checkout.
+/// How the customer paid. Chosen at checkout; both are settled outside the app.
+enum PaymentMethod {
+  cash('cash', 'Cash'),
+  qr('qr', 'QR code');
+
+  const PaymentMethod(this.value, this.label);
+
+  /// What the API stores in `payment_method`.
+  final String value;
+  final String label;
+}
+
+/// A customer the seller has sold to before — a suggestion for the checkout form.
+class CustomerSuggestion {
+  const CustomerSuggestion({
+    required this.id,
+    required this.name,
+    required this.mobile,
+    this.email = '',
+    this.address = '',
+  });
+
+  final String id;
+  final String name;
+  final String mobile;
+  final String email;
+  final String address;
+}
+
 class CustomerDetails {
   const CustomerDetails({
     required this.name,

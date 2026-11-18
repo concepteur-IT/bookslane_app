@@ -37,6 +37,7 @@ class ProductDraft {
     this.height = 0,
     this.length = 0,
     this.weight = 0,
+    this.keepImages,
   });
 
   static const int minImages = 1;
@@ -65,6 +66,11 @@ class ProductDraft {
 
   /// 1–3 pictures; [images] .first is the cover.
   final List<XFile> images;
+
+  /// Editing only: the saved pictures (their `path`s) that stay. The book ends
+  /// up with these plus [images]; anything not listed is deleted. Null leaves
+  /// the pictures alone unless [images] replaces them.
+  final List<String>? keepImages;
 
   /// The text fields of the multipart body for `POST /v1/products`. The
   /// pictures travel as separate `images` file parts; the publisher is the

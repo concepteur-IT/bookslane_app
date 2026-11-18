@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/features/products/data/datasources/products_remote_datasource.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
@@ -103,4 +104,36 @@ class ProductsRepositoryImpl implements ProductsRepository {
       );
     }
   }
+
+  @override
+  Future<EditableProduct> fetchForEdit(int productId) async {
+    try {
+      return await remoteDataSource.fetchForEdit(productId);
+    } on DioException catch (error) {
+      throw _notFoundAware(mapDioException(error));
+    } on FormatException {
+      throw const ApiFailure(
+        'The server sent something unexpected. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Future<void> updateProduct(int productId, ProductDraft draft) async {
+    try {
+      await remoteDataSource.update(productId, draft);
+    } on DioException catch (error) {
+      throw _notFoundAware(mapDioException(error));
+    }
+  }
+
+  /// PRODUCT_NOT_FOUND is also what a product owned by someone else gets.
+  ApiFailure _notFoundAware(ApiFailure failure) =>
+      failure.errorCode == 'PRODUCT_NOT_FOUND'
+      ? const ApiFailure(
+          'That product is no longer available.',
+          errorCode: 'PRODUCT_NOT_FOUND',
+          statusCode: 404,
+        )
+      : failure;
 }

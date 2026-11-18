@@ -102,7 +102,7 @@ class ProductCard extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.xs),
                   _SquareAction(
-                    tooltip: 'Edit quantity',
+                    tooltip: 'Edit book',
                     onPressed: onEditQuantity,
                     background: AppColors.brandSoftBackground,
                     icon: Icons.edit_outlined,

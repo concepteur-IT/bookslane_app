@@ -1,9 +1,13 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_client.dart';
+import 'package:bookslane_app/features/products/data/models/editable_product_model.dart';
 import 'package:bookslane_app/features/products/data/models/product_model.dart';
+import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 
@@ -95,6 +99,28 @@ class ProductsRemoteDataSource {
     final id = _asJsonObject(response.data)['id'];
     if (id is! num) throw const FormatException('Missing product id.');
     return id.toInt();
+  }
+
+  /// `GET /v1/products/:id` — the full record the edit form pre-fills.
+  Future<EditableProduct> fetchForEdit(int productId) async {
+    final response = await apiClient.dio.get<dynamic>('$_path/$productId');
+    return EditableProductModel.fromJson(_asJsonObject(response.data));
+  }
+
+  /// `PUT /v1/products/:id` — multipart: the fields, plus `images` parts only
+  /// when new pictures were chosen (none keeps the current ones).
+  Future<void> update(int productId, ProductDraft draft) async {
+    final form = FormData();
+    draft.toFields().forEach((k, v) => form.fields.add(MapEntry(k, v)));
+    final keep = draft.keepImages;
+    if (keep != null) {
+      form.fields.add(MapEntry('keep_images', jsonEncode(keep)));
+    }
+    for (final file in draft.images) {
+      form.files.add(MapEntry('images', await _multipartFor(file)));
+    }
+
+    await apiClient.dio.put<dynamic>('$_path/$productId', data: form);
   }
 
   Future<MultipartFile> _multipartFor(XFile file) async {

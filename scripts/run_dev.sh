@@ -34,6 +34,10 @@ fi
 if command -v adb >/dev/null 2>&1; then
   if adb devices | grep -qw "device"; then
     if adb reverse "tcp:$PORT" "tcp:$PORT" >/dev/null 2>&1; then
+      # Book covers served by thinkerslane (MEDIA_BASE_URL in bookslane-api is
+      # http://localhost:8080/...). Android refuses to tunnel port 80, so that
+      # URL has to use 8080 for the phone's localhost to reach it.
+      adb reverse tcp:8080 tcp:8080 >/dev/null 2>&1 || true
       echo ">> adb reverse active: device localhost:$PORT -> this machine"
       exec flutter run --dart-define=DEV_HOST=localhost "$@"
     fi
