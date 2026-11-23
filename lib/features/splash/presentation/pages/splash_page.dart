@@ -44,25 +44,29 @@ class _SplashContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Image.asset(
-            AppAssets.logo,
-            width: 120,
-            height: 120,
-            fit: BoxFit.contain,
-          ),
-
-          const SizedBox(height: AppSpacing.lg),
-
-          Text(
-            'Your book, your business',
-            style: AppTypography.headlineLarge.copyWith(
-              color: AppColors.ctaBackground,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Image.asset(
+              AppAssets.logo,
+              width: 120,
+              height: 120,
+              fit: BoxFit.contain,
             ),
-          ),
-        ],
+
+            const SizedBox(height: AppSpacing.lg),
+
+            Text(
+              'Your book, your business. A Thinkerslane initiative.',
+              textAlign: TextAlign.center,
+              style: AppTypography.headlineLarge.copyWith(
+                color: AppColors.ctaBackground,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

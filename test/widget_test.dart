@@ -8,7 +8,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(SplashPage), findsOneWidget);
-    expect(find.text('Your book, your business'), findsOneWidget);
+    expect(find.textContaining('Your book, your business'), findsOneWidget);
 
     // The splash routes on a timer; let it fire so the test doesn't end with a
     // pending timer.
