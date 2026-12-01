@@ -76,3 +76,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The crop screen is subclassed (CropActivity) to respect system bars.
+    implementation("com.github.Yalantis:ucrop:2.2.11")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.core:core-ktx:1.15.0")
+}

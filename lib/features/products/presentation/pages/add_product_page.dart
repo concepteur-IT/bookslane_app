@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -250,6 +251,12 @@ class _AddProductPageState extends State<AddProductPage> {
       return;
     }
 
+    final category = _category;
+    if (category == null) {
+      AppToast.error(context, 'Please select a category.');
+      return;
+    }
+
     final draft = ProductDraft(
       isbn: _isbn.text.replaceAll(RegExp(r'[\s-]'), '').toUpperCase(),
       name: _name.text.trim(),
@@ -259,7 +266,7 @@ class _AddProductPageState extends State<AddProductPage> {
       active: _active,
       resourceName: _resourceName.text.trim(),
       resourceType: _resourceType,
-      categoryId: _category!.id,
+      categoryId: category.id,
       subCategoryId: _initial?.subCategoryId,
       language: !_languageTouched && _isEdit
           ? _initial!.language
@@ -323,7 +330,11 @@ class _AddProductPageState extends State<AddProductPage> {
       body: SafeArea(
         child: Form(
           key: _formKey,
+          // Every field must exist for Form.validate() to see it: a lazy
+          // ListView drops off-screen fields, so a skipped required one (the
+          // category) would slip through. Build the whole form up front.
           child: ListView(
+            scrollCacheExtent: const ScrollCacheExtent.pixels(100000),
             padding: const EdgeInsets.all(AppSpacing.lg),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [

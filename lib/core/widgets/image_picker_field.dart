@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'package:bookslane_app/core/theme/theme.dart';
@@ -67,12 +68,36 @@ class _ImagePickerFieldState extends FormFieldState<XFile> {
       // selection alone rather than clearing it.
       if (file == null) return;
 
-      didChange(file);
-      widget.onChanged(file);
+      // Let the user crop before it is kept; backing out cancels the pick.
+      final cropped = await _crop(file);
+      if (cropped == null) return;
+
+      didChange(cropped);
+      widget.onChanged(cropped);
     } on Exception catch (_) {
       if (!mounted) return;
       AppToast.error(context, 'Could not open the image picker.');
     }
+  }
+
+  Future<XFile?> _crop(XFile file) async {
+    final result = await ImageCropper().cropImage(
+      sourcePath: file.path,
+      maxWidth: widget.maxWidth.round(),
+      maxHeight: widget.maxWidth.round(),
+      compressQuality: widget.imageQuality,
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Crop picture',
+          toolbarColor: AppColors.ctaBackground,
+          toolbarWidgetColor: Colors.white,
+          activeControlsWidgetColor: AppColors.ctaBackground,
+          lockAspectRatio: false,
+        ),
+        IOSUiSettings(title: 'Crop picture'),
+      ],
+    );
+    return result == null ? null : XFile(result.path);
   }
 
   void clear() {
