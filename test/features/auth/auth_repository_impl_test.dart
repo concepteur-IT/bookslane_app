@@ -156,6 +156,29 @@ void main() {
       });
     });
 
+    test('a second device is refused with the one-device message', () async {
+      final t = build({
+        'statusCode': 409,
+        'message': 'developer text that must not be shown',
+        'errorCode': 'SESSION_ACTIVE_ELSEWHERE',
+      }, status: 409);
+
+      await expectLater(
+        t.repo.login(email: 'a@b.com', password: 'hunter2'),
+        throwsA(
+          isA<AuthFailure>()
+              .having((f) => f.kind, 'kind', AuthFailureKind.activeElsewhere)
+              .having(
+                (f) => f.message,
+                'message',
+                'You can log in on only one device at a time.',
+              ),
+        ),
+      );
+      // Nothing was stored: this device did not get a session.
+      expect(t.store.access, isNull);
+    });
+
     test('a role that may not use the app gets the fixed wording', () async {
       final t = build({
         'statusCode': 403,

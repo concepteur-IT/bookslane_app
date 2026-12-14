@@ -3,6 +3,7 @@ import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 
 /// The signed-in account's books, stated without reference to HTTP or JSON.
 ///
@@ -40,6 +41,15 @@ abstract interface class BooksRepository {
   /// the existing cover untouched — see [BooksRemoteDataSource.update].
   Future<Book> updateBook(String id, BookDraft draft);
 
+  /// What public book databases know about [isbn] (any ISBN-10/13 form), and
+  /// whether the store already has it. Used to prefill the Add Book form after
+  /// a scan; `found: false` is a normal answer, not an error.
+  Future<IsbnLookup> lookupIsbn(String isbn);
+
   /// Sets a book's active flag and returns the updated book.
+  /// Deletes the book for good, with its cover image. Orders that included it
+  /// are kept; they show the line as a deleted book.
+  Future<void> deleteBook(String id);
+
   Future<Book> setActive({required String id, required bool isActive});
 }

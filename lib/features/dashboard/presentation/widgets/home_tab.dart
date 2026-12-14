@@ -130,38 +130,31 @@ class _StatsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = summary;
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: StatCard(
-              icon: Icons.shopping_bag_outlined,
-              iconColor: AppColors.brandPrimary,
-              value: s == null ? '—' : _count(s.ordersToday),
-              label: 'Orders today',
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: StatCard(
-              icon: Icons.inventory_2_outlined,
-              iconColor: AppColors.ctaBackground,
-              value: s == null ? '—' : _count(s.totalProducts),
-              label: 'Products',
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: StatCard(
-              icon: Icons.account_balance_wallet_outlined,
-              iconColor: AppColors.warningText,
-              value: s == null ? '—' : _compactMoney(s.revenueToday),
-              label: 'Revenue today',
-            ),
-          ),
-        ],
-      ),
+    // One horizontal card per figure, stacked.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StatCard(
+          icon: Icons.shopping_bag_outlined,
+          iconColor: AppColors.brandPrimary,
+          value: s == null ? '—' : _count(s.ordersToday),
+          label: 'Orders today',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        StatCard(
+          icon: Icons.inventory_2_outlined,
+          iconColor: AppColors.ctaBackground,
+          value: s == null ? '—' : _count(s.totalProducts),
+          label: 'Products',
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        StatCard(
+          icon: Icons.account_balance_wallet_outlined,
+          iconColor: AppColors.warningText,
+          value: s == null ? '—' : _compactMoney(s.revenueToday),
+          label: 'Revenue today',
+        ),
+      ],
     );
   }
 }

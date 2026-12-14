@@ -14,6 +14,7 @@ class Profile {
     required this.createdAt,
     required this.updatedAt,
     this.logoUrl,
+    this.paymentQrUrl,
   });
 
   final String id;
@@ -37,6 +38,10 @@ class Profile {
   /// The invoice logo: a PNG of at most 500×100 px and 200 KB.
   /// Null when none has been uploaded.
   final String? logoUrl;
+
+  /// The owner's payment QR — what customers scan on the checkout "Scan to
+  /// pay" screen. Null when none has been uploaded.
+  final String? paymentQrUrl;
 
   String get fullName => '$firstName $lastName'.trim();
 

@@ -40,6 +40,26 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<void> removeLogo() =>
       _guard(() => apiClient.dio.delete<dynamic>(ApiEndpoints.profileLogo));
 
+  @override
+  Future<Profile> uploadPaymentQr(XFile file) => _guard(() async {
+    final response = await apiClient.dio.put<dynamic>(
+      ApiEndpoints.profilePaymentQr,
+      data: FormData.fromMap({
+        'qr': MultipartFile.fromBytes(
+          await file.readAsBytes(),
+          filename: file.name.isNotEmpty ? file.name : 'qr',
+          contentType: _mediaTypeFor(file),
+        ),
+      }),
+    );
+    return _parse(response.data);
+  });
+
+  @override
+  Future<void> removePaymentQr() => _guard(
+    () => apiClient.dio.delete<dynamic>(ApiEndpoints.profilePaymentQr),
+  );
+
   /// image_picker's `mimeType` is not always set; fall back to the extension.
   DioMediaType _mediaTypeFor(XFile file) {
     final mime = file.mimeType;
@@ -69,6 +89,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
     DateTime date(Object? v) =>
         DateTime.tryParse(jsonString(v))?.toLocal() ?? DateTime.now();
     final logo = jsonString(json['logo_url']).trim();
+    final qr = jsonString(json['payment_qr_url']).trim();
 
     return Profile(
       id: jsonString(json['id']),
@@ -83,6 +104,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
       createdAt: date(json['created_at']),
       updatedAt: date(json['updated_at']),
       logoUrl: logo.isEmpty ? null : logo,
+      paymentQrUrl: qr.isEmpty ? null : qr,
     );
   }
 }

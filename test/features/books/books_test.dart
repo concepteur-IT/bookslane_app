@@ -3,6 +3,7 @@ import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/presentation/pages/book_list_page.dart';
 import 'package:bookslane_app/features/books/presentation/pages/books_hub_page.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
@@ -89,6 +90,10 @@ void main() {
 }
 
 class _FakeProducts implements ProductsRepository {
+  @override
+  Future<IsbnLookup> lookupIsbn(String isbn) =>
+      throw UnimplementedError('lookupIsbn');
+
   @override
   Future<EditableProduct> fetchForEdit(int productId) =>
       throw UnimplementedError();

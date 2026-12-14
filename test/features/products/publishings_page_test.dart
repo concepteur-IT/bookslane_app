@@ -3,6 +3,7 @@ import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
@@ -31,6 +32,10 @@ Product _product({int id = 3244, String name = 'Baitalik', int stock = 12}) =>
 /// Only the categories call is used (by the edit form's dropdown).
 class _FakeBooks implements BooksRepository {
   @override
+  Future<IsbnLookup> lookupIsbn(String isbn) async =>
+      throw UnimplementedError('lookupIsbn');
+
+  @override
   Future<List<BookCategory>> fetchCategories() async => const [
     BookCategory(id: 962, name: 'Fiction'),
   ];
@@ -40,6 +45,10 @@ class _FakeBooks implements BooksRepository {
 }
 
 class FakeProductsRepository implements ProductsRepository {
+  @override
+  Future<IsbnLookup> lookupIsbn(String isbn) =>
+      throw UnimplementedError('lookupIsbn');
+
   @override
   Future<int> createProduct(ProductDraft draft) async => 1;
 

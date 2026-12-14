@@ -8,6 +8,7 @@ import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 
 /// What the list is doing right now.
@@ -149,6 +150,18 @@ class BooksProvider extends ChangeNotifier {
     );
     _patchInPlace(updated);
   }
+
+  /// Deletes [book] on the server, then reloads the list so the page and its
+  /// count are right (a page that lost its last row steps back). Throws
+  /// [ApiFailure] if the server refused; the list is then left as it was.
+  Future<void> deleteBook(Book book) async {
+    await _repository.deleteBook(book.id);
+    await _fetch();
+  }
+
+  /// Public book data for an ISBN, to prefill the Add Book form. Throws
+  /// [ApiFailure] only when the request itself failed.
+  Future<IsbnLookup> lookupIsbn(String isbn) => _repository.lookupIsbn(isbn);
 
   /// A book's full detail, for prefilling the Edit Book form. Doesn't touch
   /// [page] — this is a one-off read, not part of the list's own state.

@@ -9,17 +9,30 @@ import 'package:bookslane_app/core/widgets/widgets.dart';
 /// the page that opened it decides what each choice means.
 enum QrChoice { done, cancel, clear }
 
-/// The payment screen: a static QR image (the same code for every order — it
-/// is not generated per order), the amount to pay, and Done / Cancel / Clear.
+/// The payment screen: the owner's payment QR (the one set on their Profile —
+/// the same code for every order, not generated per order), the amount to pay,
+/// and Done / Cancel / Clear.
+///
+/// The QR comes from [loadQrUrl]. Until it answers there is a spinner; if the
+/// owner has none, or it cannot be fetched, the bundled default QR is shown so
+/// checkout is never blocked.
 ///
 /// * **Done** runs [onDone] (places the order); only if that succeeds does the
 ///   page pop with [QrChoice.done]. A failure toasts and stays put.
 /// * **Cancel** goes back to checkout.
 /// * **Clear** abandons the order and the cart.
 class QrPaymentPage extends StatefulWidget {
-  const QrPaymentPage({super.key, required this.amount, required this.onDone});
+  const QrPaymentPage({
+    super.key,
+    required this.amount,
+    required this.onDone,
+    this.loadQrUrl,
+  });
 
   final double amount;
+
+  /// Resolves to the owner's QR image URL, or null when none is set.
+  final Future<String?> Function()? loadQrUrl;
   final Future<Object?> Function() onDone;
 
   @override
@@ -28,6 +41,57 @@ class QrPaymentPage extends StatefulWidget {
 
 class _QrPaymentPageState extends State<QrPaymentPage> {
   bool _isPlacing = false;
+
+  bool _loadingQr = true;
+  String? _qrUrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadQr();
+  }
+
+  Future<void> _loadQr() async {
+    String? url;
+    try {
+      url = await widget.loadQrUrl?.call();
+    } on ApiFailure {
+      url = null; // the default QR is shown instead
+    }
+    if (!mounted) return;
+    setState(() {
+      _qrUrl = url;
+      _loadingQr = false;
+    });
+  }
+
+  Widget _qrImage() {
+    const fallback = SizedBox(
+      height: 248,
+      child: Center(child: Text('QR code unavailable')),
+    );
+    if (_loadingQr) {
+      return const SizedBox(
+        height: 248,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final url = _qrUrl;
+    if (url == null) {
+      return Image.asset(
+        AppAssets.paymentQr,
+        key: const Key('default-qr'),
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    return Image.network(
+      url,
+      key: const Key('owner-qr'),
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) => fallback,
+    );
+  }
 
   Future<void> _done() async {
     setState(() => _isPlacing = true);
@@ -84,14 +148,7 @@ class _QrPaymentPageState extends State<QrPaymentPage> {
                     borderRadius: AppRadius.lgAll,
                     boxShadow: AppShadows.card,
                   ),
-                  child: Image.asset(
-                    AppAssets.paymentQr,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const SizedBox(
-                      height: 248,
-                      child: Center(child: Text('QR code unavailable')),
-                    ),
-                  ),
+                  child: _qrImage(),
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),

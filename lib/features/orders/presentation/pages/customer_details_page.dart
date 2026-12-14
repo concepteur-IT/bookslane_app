@@ -9,6 +9,7 @@ import 'package:bookslane_app/features/orders/presentation/pages/order_success_p
 import 'package:bookslane_app/features/orders/presentation/pages/qr_payment_page.dart';
 import 'package:bookslane_app/features/orders/presentation/providers/checkout_provider.dart';
 import 'package:bookslane_app/features/orders/presentation/widgets/customer_suggest_field.dart';
+import 'package:bookslane_app/features/profile/domain/repositories/profile_repository.dart';
 
 /// Who the order is for: name and mobile (required), email and address
 /// (optional). Typing in Name or Mobile suggests past customers; picking one
@@ -89,6 +90,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
 
     final checkout = context.read<CheckoutProvider>();
     final navigator = Navigator.of(context);
+    final profiles = context.read<ProfileRepository>();
 
     setState(() => _isSaving = true);
     try {
@@ -140,6 +142,9 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
           amount: checkout.total,
           // Runs on Done. Throwing keeps the user on the QR screen.
           onDone: checkout.placeOrder,
+          // The owner's own QR, set on their Profile.
+          loadQrUrl: () async =>
+              (await profiles.fetchProfile()).paymentQrUrl,
         ),
       ),
     );

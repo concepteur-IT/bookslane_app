@@ -24,7 +24,6 @@ class ProductDraft {
     required this.categoryId,
     required this.language,
     required this.price,
-    required this.offeredPrice,
     required this.quantity,
     required this.images,
     this.shortDescription = '',
@@ -56,7 +55,6 @@ class ProductDraft {
   final int? subCategoryId;
   final String language;
   final double price;
-  final double offeredPrice;
   final int quantity;
   final double width;
   final double height;
@@ -87,8 +85,10 @@ class ProductDraft {
     'language': language,
     'status': active ? '1' : '0',
     'page_number': '$pageNumber',
+    // No offered price: the form no longer asks for one. app-api stores 0 for a
+    // new book ("no offer", customers pay the price) and leaves an edited
+    // book's as it is.
     'price': '$price',
-    'offered_price': '$offeredPrice',
     'quantity': '$quantity',
     'binding': binding,
     'width': '$width',

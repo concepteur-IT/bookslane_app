@@ -172,6 +172,13 @@ class AuthRepositoryImpl implements AuthRepository {
             kind: AuthFailureKind.upgradeRequired,
           );
         }
+        if (code == AuthErrorCode.sessionActiveElsewhere) {
+          return const AuthFailure(
+            'You can log in on only one device at a time.',
+            kind: AuthFailureKind.activeElsewhere,
+            code: AuthErrorCode.sessionActiveElsewhere,
+          );
+        }
         if (code == AuthErrorCode.roleNotAllowed) {
           return AuthFailure(
             sessionEndMessage(code),

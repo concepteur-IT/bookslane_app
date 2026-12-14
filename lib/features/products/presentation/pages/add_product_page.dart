@@ -3,9 +3,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
+import 'package:bookslane_app/features/books/domain/isbn.dart';
+import 'package:bookslane_app/features/books/domain/isbn_autofill.dart';
+import 'package:bookslane_app/features/books/presentation/pages/isbn_scanner_page.dart';
 import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_images_field.dart';
@@ -28,6 +33,8 @@ class AddProductPage extends StatefulWidget {
     this.onSubmit,
     this.imagePicker,
     this.initial,
+    this.lookupIsbn,
+    this.scanIsbn,
   });
 
   final Future<List<BookCategory>> Function() loadCategories;
@@ -35,6 +42,15 @@ class AddProductPage extends StatefulWidget {
 
   /// The book being edited; null when adding.
   final EditableProduct? initial;
+
+  /// Looks an ISBN up (public book data) to prefill the form. Without it the
+  /// form has no look-up, only the ISBN field. Throws `ApiFailure` when the
+  /// request itself fails.
+  final Future<IsbnLookup> Function(String isbn)? lookupIsbn;
+
+  /// Reads an ISBN from the camera. Defaults to [IsbnScannerPage]; a test seam,
+  /// since a camera cannot run in a widget test.
+  final Future<String?> Function(BuildContext context)? scanIsbn;
 
   /// Test seam for [ProductImagesField].
   final Future<XFile?> Function(ImageSource source)? imagePicker;
@@ -53,9 +69,10 @@ class _AddProductPageState extends State<AddProductPage> {
   /// stores them; empty when nothing was written.
   String _shortHtml = '';
   String _longHtml = '';
+  final _shortEditor = HtmlEditorController();
+  final _longEditor = HtmlEditorController();
   final _resourceName = TextEditingController();
   final _price = TextEditingController();
-  final _offeredPrice = TextEditingController();
   final _quantity = TextEditingController();
   final _width = TextEditingController();
   final _height = TextEditingController();
@@ -77,6 +94,14 @@ class _AddProductPageState extends State<AddProductPage> {
   List<BookCategory> _categories = const [];
   bool _loadingCategories = true;
   bool _submitting = false;
+
+  /// True while an ISBN look-up is in flight.
+  bool _lookingUp = false;
+
+  /// What the last look-up put in each field it filled, by field. A later
+  /// look-up may replace a value that is still exactly this, never one the user
+  /// has typed or changed since.
+  final Map<String, String> _autoValues = {};
 
   /// Set once the user picks from the dropdown, so an untouched value that the
   /// dropdown can't represent (an older book's binding, say) is sent back as is.
@@ -122,7 +147,6 @@ class _AddProductPageState extends State<AddProductPage> {
     _longHtml = book.longDescription;
     _resourceName.text = book.resourceName;
     _price.text = _plain(book.price);
-    _offeredPrice.text = _plain(book.offeredPrice);
     _width.text = book.width > 0 ? _plain(book.width) : '';
     _height.text = book.height > 0 ? _plain(book.height) : '';
     _length.text = book.length > 0 ? _plain(book.length) : '';
@@ -144,7 +168,6 @@ class _AddProductPageState extends State<AddProductPage> {
       _name,
       _resourceName,
       _price,
-      _offeredPrice,
       _quantity,
       _width,
       _height,
@@ -175,17 +198,6 @@ class _AddProductPageState extends State<AddProductPage> {
     final price = double.tryParse((v ?? '').trim());
     if (price == null) return 'Enter a price like 200';
     if (price <= 0) return 'Price must be greater than zero';
-    return null;
-  }
-
-  String? _validateOffered(String? v) {
-    final offered = double.tryParse((v ?? '').trim());
-    if (offered == null) return 'Enter the selling price';
-    if (offered <= 0) return 'Must be greater than zero';
-    final price = double.tryParse(_price.text.trim());
-    if (price != null && offered > price) {
-      return 'Cannot be more than the price';
-    }
     return null;
   }
 
@@ -224,6 +236,108 @@ class _AddProductPageState extends State<AddProductPage> {
   }
 
   double _num(TextEditingController c) => double.tryParse(c.text.trim()) ?? 0;
+
+  // ---- ISBN: scan and look up ---------------------------------------------
+
+  Future<void> _scan() async {
+    FocusScope.of(context).unfocus();
+    final isbn = await (widget.scanIsbn ?? IsbnScannerPage.open)(context);
+    if (isbn == null || !mounted) return;
+    _isbn.text = isbn;
+    await _lookUp(isbn);
+  }
+
+  Future<void> _lookUpTyped() async {
+    FocusScope.of(context).unfocus();
+    final isbn = toIsbn13(_isbn.text);
+    if (isbn == null) {
+      AppToast.error(context, 'Enter a valid 10 or 13 digit ISBN first.');
+      return;
+    }
+    await _lookUp(isbn);
+  }
+
+  Future<void> _lookUp(String isbn) async {
+    final lookup = widget.lookupIsbn;
+    if (lookup == null) return;
+
+    setState(() => _lookingUp = true);
+    try {
+      final result = await lookup(isbn);
+      if (!mounted) return;
+
+      if (!result.found) {
+        AppToast.error(
+          context,
+          'No details found for this ISBN. Please fill in the form by hand.',
+        );
+        return;
+      }
+
+      _fillFrom(result);
+      AppToast.success(
+        context,
+        'Filled in from the ISBN. Please check the details.',
+      );
+    } on ApiFailure catch (failure) {
+      if (mounted) AppToast.error(context, failure.message);
+    } finally {
+      if (mounted) setState(() => _lookingUp = false);
+    }
+  }
+
+  /// Puts what the look-up found into the form. A field is filled when it is
+  /// empty, or still holds exactly what an earlier look-up put there (a second
+  /// scan on the same form); anything the user typed or changed is left alone.
+  /// The long description is the source's full text, the short one its opening.
+  void _fillFrom(IsbnLookup found) {
+    bool writable(String key, String current) =>
+        current.trim().isEmpty || _autoValues[key] == current;
+
+    void text(String key, TextEditingController controller, String value) {
+      if (value.isEmpty || !writable(key, controller.text)) return;
+      controller.text = value;
+      _autoValues[key] = value;
+    }
+
+    setState(() {
+      text('name', _name, found.title);
+      text('resource', _resourceName, found.author);
+      if (found.pageCount != null) {
+        text('pages', _pageNumber, '${found.pageCount}');
+      }
+
+      if (found.description.isNotEmpty) {
+        if (writable('long', _longHtml)) {
+          _longEditor.setHtml(found.description);
+          // setHtml reports through onChanged, so this is the editor's HTML.
+          _autoValues['long'] = _longHtml;
+        }
+        if (writable('short', _shortHtml)) {
+          _shortEditor.setHtml(shortDescriptionFrom(found.description));
+          _autoValues['short'] = _shortHtml;
+        }
+      }
+
+      final language = BookLanguage.fromCode(found.language);
+      if (language != null &&
+          writable(
+            'language',
+            !_languageTouched && !_isEdit ? '' : _language.code,
+          )) {
+        _language = language;
+        // So an edit sends it, rather than the book's stored value.
+        _languageTouched = true;
+        _autoValues['language'] = language.code;
+      }
+
+      final category = matchCategory(_categories, found.categories);
+      if (category != null && writable('category', '${_category?.id ?? ''}')) {
+        _category = category;
+        _autoValues['category'] = '${category.id}';
+      }
+    });
+  }
 
   // ---- Submit --------------------------------------------------------------
 
@@ -272,7 +386,6 @@ class _AddProductPageState extends State<AddProductPage> {
           ? _initial!.language
           : _language.code.toUpperCase(),
       price: double.parse(_price.text.trim()),
-      offeredPrice: double.parse(_offeredPrice.text.trim()),
       quantity: _isEdit ? _newTotal : int.parse(_quantity.text.trim()),
       width: _num(_width),
       height: _num(_height),
@@ -353,6 +466,32 @@ class _AddProductPageState extends State<AddProductPage> {
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.next,
                   validator: _validateIsbn,
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.lookupIsbn != null)
+                        IconButton(
+                          key: const Key('isbn-lookup'),
+                          tooltip: 'Fill in from the ISBN',
+                          icon: _lookingUp
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.search_rounded),
+                          onPressed: _lookingUp ? null : _lookUpTyped,
+                        ),
+                      IconButton(
+                        key: const Key('isbn-scan'),
+                        tooltip: 'Scan the barcode',
+                        icon: const Icon(Icons.qr_code_scanner_rounded),
+                        onPressed: _lookingUp ? null : _scan,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               _field(
@@ -371,6 +510,7 @@ class _AddProductPageState extends State<AddProductPage> {
                 'Short description',
                 HtmlEditorField(
                   key: const Key('short-description'),
+                  controller: _shortEditor,
                   initialHtml: _shortHtml,
                   hintText: 'One or two lines',
                   minHeight: 80,
@@ -382,6 +522,7 @@ class _AddProductPageState extends State<AddProductPage> {
                 'Long description',
                 HtmlEditorField(
                   key: const Key('long-description'),
+                  controller: _longEditor,
                   initialHtml: _longHtml,
                   hintText: 'About the book',
                   minHeight: 160,
@@ -470,21 +611,6 @@ class _AddProductPageState extends State<AddProductPage> {
                   inputFormatters: _decimal,
                   textInputAction: TextInputAction.next,
                   validator: _validatePrice,
-                ),
-                required: true,
-              ),
-              _field(
-                'Offered price (₹)',
-                AppTextField(
-                  controller: _offeredPrice,
-                  hintText: '100',
-                  prefixIcon: Icons.sell_outlined,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  inputFormatters: _decimal,
-                  textInputAction: TextInputAction.next,
-                  validator: _validateOffered,
                 ),
                 required: true,
               ),

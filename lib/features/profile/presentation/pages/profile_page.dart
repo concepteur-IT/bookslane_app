@@ -9,6 +9,7 @@ import 'package:bookslane_app/features/profile/domain/entities/profile.dart';
 import 'package:bookslane_app/features/profile/domain/repositories/profile_repository.dart';
 import 'package:bookslane_app/features/profile/presentation/providers/profile_provider.dart';
 import 'package:bookslane_app/features/profile/presentation/widgets/logo_card.dart';
+import 'package:bookslane_app/features/profile/presentation/widgets/payment_qr_card.dart';
 
 /// The Profile tab: the signed-in owner's `users` row, read-only. The branded
 /// app bar (with sign-out) and bottom bar come from DashboardPage.
@@ -72,6 +73,8 @@ class _ProfileView extends StatelessWidget {
           _Header(profile: profile),
           const SizedBox(height: AppSpacing.md),
           const LogoCard(),
+          const SizedBox(height: AppSpacing.md),
+          const PaymentQrCard(),
           const SizedBox(height: AppSpacing.md),
           _Section(
             title: 'Personal',

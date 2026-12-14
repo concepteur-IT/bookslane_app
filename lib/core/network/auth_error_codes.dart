@@ -4,6 +4,10 @@ abstract final class AuthErrorCode {
   /// Another device signed in and displaced this session.
   static const String sessionReplaced = 'SESSION_REPLACED';
 
+  /// Sign-in refused: the account is already signed in on another device
+  /// (HTTP 409). Not a session-ending code: there is no session to end here.
+  static const String sessionActiveElsewhere = 'SESSION_ACTIVE_ELSEWHERE';
+
   /// This session was logged out or revoked.
   static const String sessionEnded = 'SESSION_ENDED';
 

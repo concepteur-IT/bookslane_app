@@ -19,6 +19,7 @@ class BookDraft {
     required this.quantity,
     required this.status,
     this.subtitle = '',
+    this.isbn = '',
     this.description = '',
     this.discount = 0,
     this.discountType = DiscountType.flat,
@@ -28,6 +29,10 @@ class BookDraft {
   final String title;
   final String subtitle;
   final String sku;
+
+  /// As typed or scanned (any ISBN-10/13 form); the API stores the ISBN-13.
+  /// Empty means none.
+  final String isbn;
   final String author;
   final BookLanguage language;
   final BookCategory category;
@@ -59,6 +64,7 @@ class BookDraft {
     'name': title,
     'subtitle': subtitle,
     'sku': sku,
+    'isbn': isbn,
     'author': author,
     'language': language.code,
     'category': category.id,

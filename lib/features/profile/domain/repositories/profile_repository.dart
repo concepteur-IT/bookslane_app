@@ -11,4 +11,9 @@ abstract interface class ProfileRepository {
   Future<Profile> uploadLogo(XFile file);
 
   Future<void> removeLogo();
+
+  /// Sets the payment QR shown at checkout and returns the updated profile.
+  Future<Profile> uploadPaymentQr(XFile file);
+
+  Future<void> removePaymentQr();
 }

@@ -113,6 +113,7 @@ class _ShopViewState extends State<_ShopView> {
             // On the row itself, not the padding, so overlays line up with
             // the search box and the last button rather than the screen edge.
             key: _toolbarKey,
+            searchHint: 'Title, author, code or ISBN',
             filterCount: provider.filters.activeCount(
               ShopProvider.filterSpec.initial,
             ),

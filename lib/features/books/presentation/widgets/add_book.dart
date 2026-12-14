@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
+import 'package:bookslane_app/features/books/domain/isbn.dart';
+import 'package:bookslane_app/features/books/domain/isbn_autofill.dart';
+import 'package:bookslane_app/features/books/presentation/pages/isbn_scanner_page.dart';
 
 /// The Add/Edit Book form.
 ///
@@ -32,6 +37,8 @@ class AddBookForm extends StatefulWidget {
     this.initial,
     this.categories = const [],
     this.onSubmit,
+    this.lookupIsbn,
+    this.scanIsbn,
     this.isSubmitting = false,
   });
 
@@ -53,6 +60,15 @@ class AddBookForm extends StatefulWidget {
   /// the sheet open with every field intact — see `BookListPage._addBook` for
   /// where the toast on failure actually lives.
   final Future<void> Function(BookDraft draft)? onSubmit;
+
+  /// Looks an ISBN up (public book data, plus whether the store already has
+  /// it) to prefill the form. Without it the form has no ISBN look-up, only
+  /// the field. Throws `ApiFailure` when the request itself fails.
+  final Future<IsbnLookup> Function(String isbn)? lookupIsbn;
+
+  /// Reads an ISBN from the camera. Defaults to [IsbnScannerPage]; a test seam,
+  /// since a camera cannot run in a widget test.
+  final Future<String?> Function(BuildContext context)? scanIsbn;
 
   /// While true the button shows a spinner and stops accepting taps — set
   /// from outside for a caller that wants to gate submission on something
@@ -80,10 +96,16 @@ class AddBookForm extends StatefulWidget {
     required BookSource source,
     required List<BookCategory> categories,
     required Future<void> Function(BookDraft draft) onSubmit,
+    Future<IsbnLookup> Function(String isbn)? lookupIsbn,
   }) {
     return _showSheet(
       context,
-      AddBookForm(source: source, categories: categories, onSubmit: onSubmit),
+      AddBookForm(
+        source: source,
+        categories: categories,
+        onSubmit: onSubmit,
+        lookupIsbn: lookupIsbn,
+      ),
     );
   }
 
@@ -103,10 +125,16 @@ class AddBookForm extends StatefulWidget {
     required BookDetail initial,
     required List<BookCategory> categories,
     required Future<void> Function(BookDraft draft) onSubmit,
+    Future<IsbnLookup> Function(String isbn)? lookupIsbn,
   }) {
     return _showSheet(
       context,
-      AddBookForm(initial: initial, categories: categories, onSubmit: onSubmit),
+      AddBookForm(
+        initial: initial,
+        categories: categories,
+        onSubmit: onSubmit,
+        lookupIsbn: lookupIsbn,
+      ),
     );
   }
 
@@ -150,6 +178,7 @@ class _AddBookFormState extends State<AddBookForm> {
   final _titleController = TextEditingController();
   final _subtitleController = TextEditingController();
   final _skuController = TextEditingController();
+  final _isbnController = TextEditingController();
   final _authorController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _priceController = TextEditingController();
@@ -162,6 +191,14 @@ class _AddBookFormState extends State<AddBookForm> {
   DiscountType _discountType = DiscountType.flat;
   BookStatus _status = BookStatus.active;
   XFile? _image;
+
+  /// True while an ISBN look-up is in flight.
+  bool _lookingUp = false;
+
+  /// What the last look-up put in each field it filled, by field. A later
+  /// look-up may replace a value that is still exactly this, never one the user
+  /// has typed or changed since.
+  final Map<String, String> _autoValues = {};
 
   /// True while [widget.onSubmit] is in flight — separate from
   /// [AddBookForm.isSubmitting], which the caller controls.
@@ -188,6 +225,7 @@ class _AddBookFormState extends State<AddBookForm> {
     _titleController.text = initial.title;
     _subtitleController.text = initial.subtitle;
     _skuController.text = initial.sku;
+    _isbnController.text = initial.isbn;
     _authorController.text = initial.author;
     _descriptionController.text = initial.description;
     _priceController.text = initial.price.toStringAsFixed(2);
@@ -208,6 +246,7 @@ class _AddBookFormState extends State<AddBookForm> {
     _titleController.dispose();
     _subtitleController.dispose();
     _skuController.dispose();
+    _isbnController.dispose();
     _authorController.dispose();
     _descriptionController.dispose();
     _priceController.dispose();
@@ -270,6 +309,99 @@ class _AddBookFormState extends State<AddBookForm> {
     return null;
   }
 
+  /// Optional, but one that is entered has to be a real ISBN. Whether the store
+  /// already has it is the API's call, made when the form is submitted.
+  String? _validateIsbn(String? value) {
+    final raw = (value ?? '').trim();
+    if (raw.isEmpty) return null;
+    return toIsbn13(raw) == null ? 'Enter a valid 10 or 13 digit ISBN' : null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // ISBN: scan and look up
+  // ---------------------------------------------------------------------------
+
+  Future<void> _scan() async {
+    FocusScope.of(context).unfocus();
+    final isbn = await (widget.scanIsbn ?? IsbnScannerPage.open)(context);
+    if (isbn == null || !mounted) return;
+    _isbnController.text = isbn;
+    await _lookUp(isbn);
+  }
+
+  Future<void> _lookUpTyped() async {
+    FocusScope.of(context).unfocus();
+    final isbn = toIsbn13(_isbnController.text);
+    if (isbn == null) {
+      AppToast.error(context, 'Enter a valid 10 or 13 digit ISBN first.');
+      return;
+    }
+    await _lookUp(isbn);
+  }
+
+  Future<void> _lookUp(String isbn) async {
+    final lookup = widget.lookupIsbn;
+    if (lookup == null) return;
+
+    setState(() => _lookingUp = true);
+    try {
+      final result = await lookup(isbn);
+      if (!mounted) return;
+
+      if (result.alreadyInStore) {
+        AppToast.error(context, 'A book with this ISBN is already in your store.');
+        return;
+      }
+      if (!result.found) {
+        AppToast.error(
+          context,
+          'No details found for this ISBN. Please fill in the form by hand.',
+        );
+        return;
+      }
+
+      _fillFrom(result);
+      AppToast.success(context, 'Filled in from the ISBN. Please check the details.');
+    } on ApiFailure catch (failure) {
+      if (mounted) AppToast.error(context, failure.message);
+    } finally {
+      if (mounted) setState(() => _lookingUp = false);
+    }
+  }
+
+  /// Puts what the look-up found into the form. A field is filled when it is
+  /// empty, or still holds exactly what an earlier look-up put there (a second
+  /// scan on the same form); anything the user typed or changed is left alone.
+  void _fillFrom(IsbnLookup found) {
+    bool writable(String key, String current) =>
+        current.trim().isEmpty || _autoValues[key] == current;
+
+    void text(String key, TextEditingController controller, String value) {
+      if (value.isEmpty || !writable(key, controller.text)) return;
+      controller.text = value;
+      _autoValues[key] = value;
+    }
+
+    setState(() {
+      text('title', _titleController, found.title);
+      text('subtitle', _subtitleController, found.subtitle);
+      text('author', _authorController, found.author);
+      text('description', _descriptionController, found.description);
+
+      final language = BookLanguage.fromCode(found.language);
+      if (language != null && writable('language', _language?.code ?? '')) {
+        _language = language;
+        _autoValues['language'] = language.code;
+      }
+
+      final category = matchCategory(_categoryOptions, found.categories);
+      if (category != null && writable('category', '${_category?.id ?? ''}')) {
+        _category = category;
+        _autoValues['category'] = '${category.id}';
+      }
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // Submit
   // ---------------------------------------------------------------------------
@@ -289,6 +421,7 @@ class _AddBookFormState extends State<AddBookForm> {
       title: _titleController.text.trim(),
       subtitle: _subtitleController.text.trim(),
       sku: _skuController.text.trim(),
+      isbn: toIsbn13(_isbnController.text) ?? '',
       author: _authorController.text.trim(),
       // Safe to force: validation above rejects an empty dropdown.
       language: _language!,
@@ -340,6 +473,48 @@ class _AddBookFormState extends State<AddBookForm> {
 
           const SizedBox(height: AppSpacing.xl),
 
+          // ---- ISBN -----------------------------------------------------
+          // First, because a scan fills in most of what follows.
+          const FieldLabel('ISBN'),
+          const SizedBox(height: AppSpacing.labelGap),
+          AppTextField(
+            controller: _isbnController,
+            hintText: 'Optional, 10 or 13 digits',
+            prefixIcon: Icons.numbers_rounded,
+            textInputAction: TextInputAction.next,
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9Xx\- ]')),
+              LengthLimitingTextInputFormatter(17),
+            ],
+            validator: _validateIsbn,
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.lookupIsbn != null)
+                  IconButton(
+                    key: const Key('isbn-lookup'),
+                    tooltip: 'Fill in from the ISBN',
+                    icon: _lookingUp
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.search_rounded),
+                    onPressed: _lookingUp ? null : _lookUpTyped,
+                  ),
+                IconButton(
+                  key: const Key('isbn-scan'),
+                  tooltip: 'Scan the barcode',
+                  icon: const Icon(Icons.qr_code_scanner_rounded),
+                  onPressed: _lookingUp ? null : _scan,
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: AppSpacing.fieldGap),
+
           // ---- Title ----------------------------------------------------
           const FieldLabel('Title', isRequired: true),
           const SizedBox(height: AppSpacing.labelGap),
@@ -382,15 +557,15 @@ class _AddBookFormState extends State<AddBookForm> {
           const SizedBox(height: AppSpacing.fieldGap),
 
           // ---- SKU ------------------------------------------------------
-          const FieldLabel('SKU', isRequired: true),
+          const FieldLabel('SKU'),
           const SizedBox(height: AppSpacing.labelGap),
           AppTextField(
             controller: _skuController,
-            hintText: 'BL-0001',
+            hintText: 'Optional, e.g. BL-0001',
             prefixIcon: Icons.qr_code_2_rounded,
             textCapitalization: TextCapitalization.characters,
             textInputAction: TextInputAction.next,
-            validator: (value) => _required(value, 'an SKU'),
+            // Optional. When given, the API refuses one already in use.
           ),
 
           const SizedBox(height: AppSpacing.fieldGap),

@@ -7,6 +7,7 @@ import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 import 'package:bookslane_app/features/books/presentation/pages/book_list_page.dart';
 import 'package:bookslane_app/features/books/presentation/pages/books_hub_page.dart';
@@ -95,6 +96,10 @@ class _StubShop implements ShopRepository {
 
 class _StubProducts implements ProductsRepository {
   @override
+  Future<IsbnLookup> lookupIsbn(String isbn) =>
+      throw UnimplementedError('lookupIsbn');
+
+  @override
   Future<EditableProduct> fetchForEdit(int productId) =>
       throw UnimplementedError();
 
@@ -146,6 +151,14 @@ class _StubProducts implements ProductsRepository {
 
 /// My Store talks to /v1/books, so the shell needs this one too.
 class _StubBooks implements BooksRepository {
+  @override
+  Future<void> deleteBook(String id) =>
+      throw UnimplementedError('deleteBook');
+
+  @override
+  Future<IsbnLookup> lookupIsbn(String isbn) async =>
+      throw UnimplementedError('lookupIsbn');
+
   @override
   Future<List<BookCategory>> fetchCategories() async => const [];
 

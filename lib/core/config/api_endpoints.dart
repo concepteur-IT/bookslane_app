@@ -28,6 +28,13 @@ abstract final class ApiEndpoints {
   static const String books = '/books';
   static String book(String id) => '/books/$id';
 
+  /// Public book data for an ISBN, and whether the store already has it.
+  static String bookIsbn(String isbn) => '/books/isbn/$isbn';
+
+  /// The same look-up for the My Publishing form (no "already in store" answer:
+  /// thinkerslane refuses a duplicate when the book is saved).
+  static String productIsbn(String isbn) => '/products/isbn/$isbn';
+
   /// What the My Store filter panel can offer for a selection — takes the
   /// list's filter params.
   static const String bookFilters = '/books/filters';
@@ -69,6 +76,10 @@ abstract final class ApiEndpoints {
 
   /// PUT (multipart `logo`) sets the invoice logo; DELETE removes it.
   static const String profileLogo = '/profile/logo';
+
+  /// PUT (multipart `qr`) sets the payment QR customers scan at checkout;
+  /// DELETE removes it.
+  static const String profilePaymentQr = '/profile/payment-qr';
 
   // ---------------------------------------------------------------------------
   // Dashboard — app-api/src/dashboard/dashboard.controller.ts

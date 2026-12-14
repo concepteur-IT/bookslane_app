@@ -5,6 +5,8 @@ import 'package:image_picker/image_picker.dart';
 
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_client.dart';
+import 'package:bookslane_app/core/config/api_endpoints.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/products/data/models/editable_product_model.dart';
 import 'package:bookslane_app/features/products/data/models/product_model.dart';
 import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
@@ -84,6 +86,14 @@ class ProductsRemoteDataSource {
     );
 
     return ProductModel.fromJson(_asJsonObject(response.data));
+  }
+
+  /// Public book data for an ISBN — `GET /v1/products/isbn/:isbn`.
+  Future<IsbnLookup> lookupIsbn(String isbn) async {
+    final response = await apiClient.dio.get<dynamic>(
+      ApiEndpoints.productIsbn(isbn),
+    );
+    return IsbnLookup.fromJson(_asJsonObject(response.data));
   }
 
   /// `POST /v1/products` — multipart: the fields plus 1–3 `images` parts.

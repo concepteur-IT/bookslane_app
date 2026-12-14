@@ -71,7 +71,9 @@ void main() {
     expect(find.text('Please add a cover image'), findsOneWidget);
     expect(find.text('Please enter a title'), findsOneWidget);
     expect(find.text('Please enter an author'), findsOneWidget);
-    expect(find.text('Please enter an SKU'), findsOneWidget);
+    // SKU and ISBN are optional: neither is reported.
+    expect(find.text('Please enter an SKU'), findsNothing);
+    expect(find.text('Enter a valid 10 or 13 digit ISBN'), findsNothing);
     expect(find.text('Please select a language'), findsOneWidget);
     expect(find.text('Please select a category'), findsOneWidget);
     expect(find.text('Please select a binding'), findsOneWidget);
@@ -137,7 +139,7 @@ void main() {
     await enter(tester, 'The Guide', 'The Guide');
     await enter(tester, 'Optional', 'A novel');
     await enter(tester, 'R. K. Narayan', 'R. K. Narayan');
-    await enter(tester, 'BL-0001', 'BL-0042');
+    await enter(tester, 'Optional, e.g. BL-0001', 'BL-0042');
     await enter(tester, 'What is this book about?', 'A railway guide.');
     await enter(tester, '249.00', '250');
     await enter(tester, '10', '12');
@@ -178,6 +180,7 @@ void main() {
       'name': 'The Guide',
       'subtitle': '',
       'sku': 'BL-0042',
+      'isbn': '',
       'author': 'R. K. Narayan',
       'language': 'en',
       'category': 1018,

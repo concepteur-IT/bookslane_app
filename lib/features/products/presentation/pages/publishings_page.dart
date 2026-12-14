@@ -70,6 +70,7 @@ class _PublishingsView extends StatelessWidget {
         builder: (pageContext) => AddProductPage(
           initial: book,
           loadCategories: categories,
+          lookupIsbn: products.lookupIsbn,
           onSubmit: (draft) async {
             try {
               await products.updateProduct(product.id, draft);
@@ -99,6 +100,7 @@ class _PublishingsView extends StatelessWidget {
       MaterialPageRoute<ProductDraft>(
         builder: (pageContext) => AddProductPage(
           loadCategories: categories,
+          lookupIsbn: products.lookupIsbn,
           onSubmit: (draft) async {
             try {
               await products.createProduct(draft);

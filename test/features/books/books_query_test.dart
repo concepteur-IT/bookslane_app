@@ -15,6 +15,7 @@ import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 import 'package:bookslane_app/features/books/presentation/pages/book_list_page.dart';
 import 'package:bookslane_app/features/books/presentation/providers/books_provider.dart';
@@ -349,6 +350,10 @@ const _start = CatalogFilters();
 
 /// Records every list query and every filter-options request.
 class _RecordingBooks implements BooksRepository {
+  @override
+  Future<void> deleteBook(String id) =>
+      throw UnimplementedError('deleteBook');
+
   final List<({CatalogFilters filters, BookSort sort})> reads = [];
 
   /// The draft each `/filters` request was made for.
@@ -356,6 +361,10 @@ class _RecordingBooks implements BooksRepository {
   final List<String?> searchesAsked = [];
 
   _FacetMode facetMode = _FacetMode.normal;
+
+  @override
+  Future<IsbnLookup> lookupIsbn(String isbn) async =>
+      throw UnimplementedError('lookupIsbn');
 
   @override
   Future<BookPage> fetchBooks({

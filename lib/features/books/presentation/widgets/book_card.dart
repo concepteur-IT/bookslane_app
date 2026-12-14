@@ -13,6 +13,7 @@ class BookCard extends StatelessWidget {
     this.onTap,
     this.onViewDetails,
     this.onEdit,
+    this.onDelete,
   });
 
   final Book book;
@@ -22,6 +23,9 @@ class BookCard extends StatelessWidget {
   final VoidCallback? onViewDetails;
 
   final VoidCallback? onEdit;
+
+  /// The bin icon — the page asks for confirmation, then deletes.
+  final VoidCallback? onDelete;
 
   static const double _coverWidth = 72;
 
@@ -123,6 +127,19 @@ class BookCard extends StatelessWidget {
                           color: AppColors.brandPrimary,
                         ),
                       ),
+                      if (onDelete != null) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        _SquareAction(
+                          onPressed: onDelete,
+                          tooltip: 'Delete',
+                          background: AppColors.errorBackground,
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: AppSizes.iconSm,
+                            color: AppColors.errorText,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],

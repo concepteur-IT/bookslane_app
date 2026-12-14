@@ -8,6 +8,7 @@ import 'package:bookslane_app/features/books/data/models/book_model.dart';
 import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 
 /// Talks to `/v1/books`. Knows about HTTP, multipart and JSON, and nothing
 /// else.
@@ -49,6 +50,12 @@ class BooksRemoteDataSource {
     return BookModel.fromJson(_asJsonObject(response.data));
   }
 
+  /// Public book data for an ISBN — `GET /v1/books/isbn/:isbn`.
+  Future<IsbnLookup> lookupIsbn(String isbn) async {
+    final response = await apiClient.dio.get<dynamic>(ApiEndpoints.bookIsbn(isbn));
+    return IsbnLookup.fromJson(_asJsonObject(response.data));
+  }
+
   /// Sets a book's active flag. Sent as multipart, like create/update, even
   /// though this one field would be just as valid as JSON — app-api's
   /// `PATCH /v1/books/:id` only accepts multipart/form-data.
@@ -64,6 +71,11 @@ class BooksRemoteDataSource {
     );
 
     return BookModel.fromJson(_asJsonObject(response.data));
+  }
+
+  /// `DELETE /v1/books/:id` — removes the book and its cover for good. 204.
+  Future<void> delete(String id) async {
+    await apiClient.dio.delete<dynamic>(ApiEndpoints.book(id));
   }
 
   /// What the filter panel can offer if the user keeps [filters] (and the

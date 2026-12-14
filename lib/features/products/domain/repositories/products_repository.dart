@@ -1,4 +1,5 @@
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product_draft.dart';
@@ -29,6 +30,11 @@ abstract interface class ProductsRepository {
     required int productId,
     required int quantity,
   });
+
+  /// What public book databases know about [isbn] (any ISBN-10/13 form), to
+  /// prefill the Add/Edit Book form after a scan. `found: false` is a normal
+  /// answer, not an error.
+  Future<IsbnLookup> lookupIsbn(String isbn);
 
   /// Adds a book to the signed-in publisher's imprint in thinkerslane and
   /// returns its id.

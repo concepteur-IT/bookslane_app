@@ -8,6 +8,7 @@ import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 import 'package:bookslane_app/features/books/presentation/pages/book_list_page.dart';
 
@@ -17,6 +18,10 @@ import 'test_categories.dart';
 /// detail so [getBook] has something real to prefill the Edit Book form
 /// from, and [updateBook] actually applies what was submitted.
 class _FakeBooksRepository implements BooksRepository {
+  @override
+  Future<void> deleteBook(String id) =>
+      throw UnimplementedError('deleteBook');
+
   _FakeBooksRepository(this._detail);
 
   BookDetail _detail;
@@ -31,6 +36,10 @@ class _FakeBooksRepository implements BooksRepository {
     addedOn: DateTime(2026, 1, 1),
     imageUrl: _detail.imageUrl,
   );
+
+  @override
+  Future<IsbnLookup> lookupIsbn(String isbn) async =>
+      throw UnimplementedError('lookupIsbn');
 
   @override
   Future<List<BookCategory>> fetchCategories() async => testCategories;

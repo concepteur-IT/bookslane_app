@@ -55,6 +55,7 @@ dependencies:
   flutter_quill_delta_from_html: ^1.5.3
   dart_quill_delta: ^10.8.3
   image_cropper: ^14.0.0
+  mobile_scanner: ^7.5.1
 
 dev_dependencies:
   flutter_test:

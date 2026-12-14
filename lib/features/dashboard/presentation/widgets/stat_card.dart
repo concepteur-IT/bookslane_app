@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import 'package:bookslane_app/core/theme/theme.dart';
 
-/// One figure in the stats row: tinted icon tile, value, label.
+/// One figure on the home screen, as a full-width horizontal card: tinted
+/// icon tile, then value over label.
 class StatCard extends StatelessWidget {
   const StatCard({
     super.key,
@@ -37,9 +38,9 @@ class StatCard extends StatelessWidget {
             boxShadow: AppShadows.card,
           ),
           padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+          // Horizontal: icon tile on the left, the figure and its label beside
+          // it, so the card runs the full width instead of standing tall.
+          child: Row(
             children: [
               Container(
                 width: AppSizes.tileMd,
@@ -55,22 +56,28 @@ class StatCard extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(width: AppSpacing.md),
 
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.headlineLarge,
-              ),
-
-              const SizedBox(height: AppSpacing.xxs),
-
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodyMedium,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.headlineLarge,
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyMedium,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

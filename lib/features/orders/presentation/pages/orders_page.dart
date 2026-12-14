@@ -84,7 +84,7 @@ class _OrdersViewState extends State<_OrdersView> {
           ),
           child: ListToolbar(
             key: _toolbarKey,
-            searchHint: 'Search order or book',
+            searchHint: 'Order, book title or ISBN',
             filterCount: provider.filters.activeCount,
             isSorted: provider.sort != OrderSort.initial,
             onSearchChanged: provider.setSearch,

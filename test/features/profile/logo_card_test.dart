@@ -44,6 +44,12 @@ class _Repo implements ProfileRepository {
 
   @override
   Future<void> removeLogo() async => logo = null;
+
+  @override
+  Future<Profile> uploadPaymentQr(XFile file) => throw UnimplementedError();
+
+  @override
+  Future<void> removePaymentQr() => throw UnimplementedError();
 }
 
 Future<ProfileProvider> _pump(WidgetTester tester, _Repo repo) async {

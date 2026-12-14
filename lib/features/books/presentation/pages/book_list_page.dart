@@ -86,6 +86,7 @@ class _StoreBookListView extends StatelessWidget {
       context,
       source: BookSource.store,
       categories: categories,
+      lookupIsbn: provider.lookupIsbn,
       onSubmit: (draft) async {
         try {
           await provider.createBook(draft);
@@ -139,6 +140,7 @@ class _StoreBookListView extends StatelessWidget {
       context,
       initial: detail,
       categories: categories,
+      lookupIsbn: provider.lookupIsbn,
       onSubmit: (draft) async {
         try {
           await provider.updateBook(book.id, draft);
@@ -151,6 +153,51 @@ class _StoreBookListView extends StatelessWidget {
 
     if (draft != null && context.mounted) {
       AppToast.success(context, '${draft.title} updated.');
+    }
+  }
+
+  /// The bin icon: asks first, because it cannot be undone, then deletes the
+  /// book and its cover. Past orders are kept and show the book as deleted.
+  Future<void> _deleteBook(BuildContext context, Book book) async {
+    final provider = context.read<BooksProvider>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this book?'),
+        content: Text(
+          '"${book.title}" and its cover image will be deleted for good. '
+          'Orders that include it are kept, and will show that the book '
+          'has been deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.ctaBackground,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final done = await _withSpinner(context, () async {
+      try {
+        await provider.deleteBook(book);
+        return true;
+      } on ApiFailure catch (failure) {
+        if (context.mounted) AppToast.error(context, failure.message);
+        return false;
+      }
+    });
+    if (done == true && context.mounted) {
+      AppToast.success(context, '${book.title} deleted.');
     }
   }
 
@@ -189,6 +236,7 @@ class _StoreBookListView extends StatelessWidget {
               provider: provider,
               onViewDetails: _viewDetails,
               onEdit: _editBook,
+              onDelete: _deleteBook,
             ),
           ),
         ],
@@ -245,6 +293,7 @@ class _StoreToolbarState extends State<_StoreToolbar> {
 
     return ListToolbar(
       key: _anchor,
+      searchHint: 'Title, author, SKU or ISBN',
       filterCount: provider.filters.activeCount(
         BooksProvider.filterSpec.initial,
       ),
@@ -261,11 +310,13 @@ class _StoreBody extends StatelessWidget {
     required this.provider,
     required this.onViewDetails,
     required this.onEdit,
+    required this.onDelete,
   });
 
   final BooksProvider provider;
   final Future<void> Function(BuildContext, Book) onViewDetails;
   final Future<void> Function(BuildContext, Book) onEdit;
+  final Future<void> Function(BuildContext, Book) onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -301,6 +352,7 @@ class _StoreBody extends StatelessWidget {
               book: book,
               onViewDetails: () => onViewDetails(context, book),
               onEdit: () => onEdit(context, book),
+              onDelete: () => onDelete(context, book),
             ),
             const SizedBox(height: AppSpacing.sm),
           ],

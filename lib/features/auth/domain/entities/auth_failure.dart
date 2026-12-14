@@ -33,6 +33,10 @@ enum AuthFailureKind {
   /// The account's role may not use the app (403 `ROLE_NOT_ALLOWED`).
   roleNotAllowed,
 
+  /// The account is already signed in on another device (409
+  /// `SESSION_ACTIVE_ELSEWHERE`); this sign-in was refused.
+  activeElsewhere,
+
   /// This build is older than the server's minimum (426). The app shows the
   /// full-screen update page, so callers should not also show an error.
   upgradeRequired,

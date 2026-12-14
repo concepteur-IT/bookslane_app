@@ -15,6 +15,7 @@ class BookModel {
     required this.name,
     required this.subtitle,
     required this.sku,
+    this.isbn = '',
     required this.author,
     required this.description,
     required this.language,
@@ -35,6 +36,7 @@ class BookModel {
   final String name;
   final String subtitle;
   final String sku;
+  final String isbn;
   final String author;
   final String description;
   final String language;
@@ -65,6 +67,7 @@ class BookModel {
       name: asString(json['name']),
       subtitle: asString(json['subtitle']),
       sku: asString(json['sku']),
+      isbn: asString(json['isbn']),
       author: asString(json['author']),
       description: asString(json['description']),
       language: asString(json['language']),
@@ -116,6 +119,7 @@ class BookModel {
     title: name,
     subtitle: subtitle,
     sku: sku,
+    isbn: isbn,
     author: author,
     description: description,
     language: BookLanguage.fromCode(language),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dart_quill_delta/dart_quill_delta.dart';
@@ -7,6 +8,17 @@ import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart
 import 'package:vsc_quill_delta_to_html/vsc_quill_delta_to_html.dart';
 
 import 'package:bookslane_app/core/theme/theme.dart';
+
+/// Lets the screen that owns an [HtmlEditorField] replace its content from
+/// code (an ISBN look-up filling a description). Pass the same controller to
+/// the field; [setHtml] does nothing until the field is on screen.
+class HtmlEditorController {
+  void Function(String html)? _set;
+
+  /// Replaces the whole content with [html] (or plain text) and reports it
+  /// through the field's `onChanged`.
+  void setHtml(String html) => _set?.call(html);
+}
 
 /// A basic rich-text editor whose value is HTML: bold, italic, underline,
 /// bullet and numbered lists, and undo/redo. That is what thinkerslane stores
@@ -20,12 +32,14 @@ class HtmlEditorField extends StatefulWidget {
     super.key,
     required this.onChanged,
     this.initialHtml = '',
+    this.controller,
     this.hintText = '',
     this.minHeight = 120,
     this.enabled = true,
   });
 
   final String initialHtml;
+  final HtmlEditorController? controller;
   final ValueChanged<String> onChanged;
   final String hintText;
   final double minHeight;
@@ -47,9 +61,24 @@ class _HtmlEditorFieldState extends State<HtmlEditorField> {
       document: Document.fromDelta(htmlToDelta(widget.initialHtml)),
       selection: const TextSelection.collapsed(offset: 0),
     )..readOnly = !widget.enabled;
-    _controller.document.changes.listen((_) {
+    _listen();
+    widget.controller?._set = _replace;
+  }
+
+  StreamSubscription<DocChange>? _changes;
+
+  void _listen() {
+    _changes?.cancel();
+    _changes = _controller.document.changes.listen((_) {
       widget.onChanged(deltaToHtml(_controller.document));
     });
+  }
+
+  void _replace(String html) {
+    // A new Document has its own change stream, so listen to that one.
+    _controller.document = Document.fromDelta(htmlToDelta(html));
+    _listen();
+    widget.onChanged(deltaToHtml(_controller.document));
   }
 
   @override
@@ -60,6 +89,8 @@ class _HtmlEditorFieldState extends State<HtmlEditorField> {
 
   @override
   void dispose() {
+    if (widget.controller?._set == _replace) widget.controller?._set = null;
+    _changes?.cancel();
     _controller.dispose();
     _focusNode.dispose();
     _scroll.dispose();

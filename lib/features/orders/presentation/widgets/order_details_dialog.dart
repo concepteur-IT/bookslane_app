@@ -169,6 +169,14 @@ class _LineRow extends StatelessWidget {
                       : ' · Publishing'}',
                   style: AppTypography.caption,
                 ),
+                if (line.isDeleted)
+                  Text(
+                    OrderLine.deletedNotice,
+                    key: const Key('book-deleted'),
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.errorText,
+                    ),
+                  ),
               ],
             ),
           ),

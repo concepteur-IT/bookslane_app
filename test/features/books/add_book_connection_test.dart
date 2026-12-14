@@ -12,6 +12,7 @@ import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 import 'package:bookslane_app/features/books/presentation/pages/book_list_page.dart';
 import 'package:bookslane_app/features/books/presentation/widgets/book_card.dart';
@@ -23,8 +24,16 @@ import 'test_categories.dart';
 /// calls [fetchBooks] itself (on load, and again after every [createBook]),
 /// so this has to actually hold state rather than just answer `createBook`.
 class _FakeBooksRepository implements BooksRepository {
+  @override
+  Future<void> deleteBook(String id) =>
+      throw UnimplementedError('deleteBook');
+
   final List<Book> _books = [];
   int _nextId = 1;
+
+  @override
+  Future<IsbnLookup> lookupIsbn(String isbn) async =>
+      throw UnimplementedError('lookupIsbn');
 
   @override
   Future<List<BookCategory>> fetchCategories() async => testCategories;

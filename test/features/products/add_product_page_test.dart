@@ -159,7 +159,6 @@ void main() {
       categoryId: 967,
       language: 'EN',
       price: 200,
-      offeredPrice: 100,
       quantity: 20,
       pageNumber: 180,
       images: const [],
@@ -172,5 +171,8 @@ void main() {
     expect(f['page_number'], '180');
     expect(f.containsKey('sub_category'), isFalse);
     expect(f.keys.any((k) => k.startsWith('seo')), isFalse);
+    // The form no longer asks for an offered price: none is sent, so app-api
+    // stores 0 for a new book and leaves an edited one's alone.
+    expect(f.containsKey('offered_price'), isFalse);
   });
 }

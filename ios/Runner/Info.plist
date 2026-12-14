@@ -81,7 +81,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Bookslane needs access to your photos so you can pick a cover image for a book.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Bookslane needs access to your camera so you can photograph a book cover.</string>
+	<string>Bookslane needs access to your camera so you can photograph a book cover and scan its ISBN barcode.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Bookslane connects to your Bluetooth printer to print invoices.</string>
 </dict>

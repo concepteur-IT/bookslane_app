@@ -68,11 +68,24 @@ class OrderCard extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          line.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.bodyMedium,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              line.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.bodyMedium,
+                            ),
+                            if (line.isDeleted)
+                              Text(
+                                OrderLine.deletedNotice,
+                                key: const Key('book-deleted'),
+                                style: AppTypography.caption.copyWith(
+                                  color: AppColors.errorText,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: AppSpacing.xs),

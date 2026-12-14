@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import 'package:bookslane_app/features/cart/presentation/providers/cart_provider.dart';
@@ -15,7 +16,44 @@ import 'package:bookslane_app/features/orders/presentation/pages/checkout_page.d
 import 'package:bookslane_app/features/orders/presentation/pages/order_success_page.dart';
 import 'package:bookslane_app/features/orders/presentation/pages/qr_payment_page.dart';
 import 'package:bookslane_app/features/orders/presentation/providers/checkout_provider.dart';
+import 'package:bookslane_app/features/profile/domain/entities/profile.dart';
+import 'package:bookslane_app/features/profile/domain/repositories/profile_repository.dart';
 import 'package:bookslane_app/features/shop/domain/entities/shop_book.dart';
+
+/// Only the owner's payment QR matters to checkout.
+class _Profiles implements ProfileRepository {
+  _Profiles({this.qrUrl});
+
+  final String? qrUrl;
+
+  @override
+  Future<Profile> fetchProfile() async => Profile(
+    id: '1',
+    legacyUserId: '0',
+    email: 'a@b.c',
+    firstName: 'A',
+    lastName: 'B',
+    mobile: '',
+    address: '',
+    roleIds: '5',
+    isActive: true,
+    createdAt: DateTime(2026),
+    updatedAt: DateTime(2026),
+    paymentQrUrl: qrUrl,
+  );
+
+  @override
+  Future<Profile> uploadLogo(XFile file) => throw UnimplementedError();
+
+  @override
+  Future<void> removeLogo() => throw UnimplementedError();
+
+  @override
+  Future<Profile> uploadPaymentQr(XFile file) => throw UnimplementedError();
+
+  @override
+  Future<void> removePaymentQr() => throw UnimplementedError();
+}
 
 class _Orders implements OrdersRepository {
   final List<PaymentMethod> placedWith = [];
@@ -78,7 +116,7 @@ class _Invoices implements InvoiceService {
 void main() {
   late _Orders orders;
 
-  Future<void> pumpCheckout(WidgetTester tester) async {
+  Future<void> pumpCheckout(WidgetTester tester, {String? qrUrl}) async {
     // The test font is wider than the real one, so the fixed-width Apply button
     // overflows here (it does not on a device). That is not what is tested.
     final original = FlutterError.onError;
@@ -108,6 +146,7 @@ void main() {
       MultiProvider(
         providers: [
           Provider<InvoiceService>.value(value: _Invoices()),
+          Provider<ProfileRepository>.value(value: _Profiles(qrUrl: qrUrl)),
           ChangeNotifierProvider(
             create: (_) => CheckoutProvider(repository: orders, cart: cart),
           ),
@@ -175,6 +214,38 @@ void main() {
 
     expect(find.byType(QrPaymentPage), findsOneWidget);
     expect(orders.placedWith, isEmpty);
+  });
+
+  Future<void> openQrScreen(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('payment-qr')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await fillDetails(tester);
+    await tester.tap(find.text('Place order'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets("QR screen shows the owner's own QR from their profile", (
+    tester,
+  ) async {
+    await pumpCheckout(tester, qrUrl: 'http://x/my-qr.png');
+    await openQrScreen(tester);
+
+    expect(find.byKey(const Key('owner-qr')), findsOneWidget);
+    expect(find.byKey(const Key('default-qr')), findsNothing);
+    final image = tester.widget<Image>(find.byKey(const Key('owner-qr')));
+    expect((image.image as NetworkImage).url, 'http://x/my-qr.png');
+  });
+
+  testWidgets('QR screen falls back to the bundled QR when none is set', (
+    tester,
+  ) async {
+    await pumpCheckout(tester);
+    await openQrScreen(tester);
+
+    expect(find.byKey(const Key('default-qr')), findsOneWidget);
+    expect(find.byKey(const Key('owner-qr')), findsNothing);
   });
 
   testWidgets('typing a name suggests past customers; picking fills the rest', (

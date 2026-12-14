@@ -9,6 +9,7 @@ class BookDetail {
     required this.title,
     required this.subtitle,
     required this.sku,
+    this.isbn = '',
     required this.author,
     required this.description,
     required this.language,
@@ -27,6 +28,9 @@ class BookDetail {
   final String title;
   final String subtitle;
   final String sku;
+
+  /// Canonical ISBN-13, or '' when none was entered.
+  final String isbn;
   final String author;
   final String description;
 

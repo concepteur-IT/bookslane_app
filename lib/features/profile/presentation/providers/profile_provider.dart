@@ -47,6 +47,35 @@ class ProfileProvider extends ChangeNotifier {
     }
   }
 
+  bool _isSavingQr = false;
+  bool get isSavingQr => _isSavingQr;
+
+  /// Uploads [file] as the payment QR shown at checkout. Returns an error
+  /// message, or null on success (the profile then carries the new URL).
+  Future<String?> uploadPaymentQr(XFile file) => _saveQr(() async {
+    _profile = await _repository.uploadPaymentQr(file);
+  });
+
+  Future<String?> removePaymentQr() => _saveQr(() async {
+    await _repository.removePaymentQr();
+    _profile = await _repository.fetchProfile();
+  });
+
+  Future<String?> _saveQr(Future<void> Function() work) async {
+    if (_isSavingQr) return null;
+    _isSavingQr = true;
+    notifyListeners();
+    try {
+      await work();
+      return null;
+    } on ApiFailure catch (failure) {
+      return failure.message;
+    } finally {
+      _isSavingQr = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> load() async {
     _isLoading = true;
     _error = null;

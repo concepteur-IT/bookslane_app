@@ -7,6 +7,7 @@ import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 
 /// Implements [BooksRepository] against app-api.
@@ -82,6 +83,19 @@ class BooksRepositoryImpl implements BooksRepository {
   }
 
   @override
+  Future<IsbnLookup> lookupIsbn(String isbn) async {
+    try {
+      return await remoteDataSource.lookupIsbn(isbn);
+    } on DioException catch (error) {
+      throw mapDioException(error);
+    } on FormatException {
+      throw const ApiFailure(
+        'The server sent something unexpected. Please try again.',
+      );
+    }
+  }
+
+  @override
   Future<Book> createBook(BookDraft draft) async {
     try {
       final result = await remoteDataSource.create(draft);
@@ -109,6 +123,15 @@ class BooksRepositoryImpl implements BooksRepository {
       throw const ApiFailure(
         'The server sent something unexpected. Please try again.',
       );
+    }
+  }
+
+  @override
+  Future<void> deleteBook(String id) async {
+    try {
+      await remoteDataSource.delete(id);
+    } on DioException catch (error) {
+      throw mapDioException(error);
     }
   }
 

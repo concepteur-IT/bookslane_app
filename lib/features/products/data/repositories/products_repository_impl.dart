@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
+import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/products/data/datasources/products_remote_datasource.dart';
 import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
@@ -85,6 +86,19 @@ class ProductsRepositoryImpl implements ProductsRepository {
         );
       }
       throw failure;
+    } on FormatException {
+      throw const ApiFailure(
+        'The server sent something unexpected. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Future<IsbnLookup> lookupIsbn(String isbn) async {
+    try {
+      return await remoteDataSource.lookupIsbn(isbn);
+    } on DioException catch (error) {
+      throw mapDioException(error);
     } on FormatException {
       throw const ApiFailure(
         'The server sent something unexpected. Please try again.',

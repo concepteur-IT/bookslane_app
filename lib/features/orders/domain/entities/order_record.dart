@@ -8,6 +8,7 @@ class OrderLine {
     required this.quantity,
     required this.lineTotal,
     this.isStore,
+    this.isDeleted = false,
   });
 
   final String bookId;
@@ -18,6 +19,13 @@ class OrderLine {
 
   /// True for a My Store book, false for a My Publishings one, null if unknown.
   final bool? isStore;
+
+  /// The My Store book was deleted after this order. The line still shows what
+  /// was bought; only the book itself is gone.
+  final bool isDeleted;
+
+  /// What to show on a deleted book's line.
+  static const String deletedNotice = 'This book has been deleted.';
 }
 
 /// Who an order was for, as saved at checkout. Blank fields were not given.
