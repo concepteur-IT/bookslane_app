@@ -185,13 +185,16 @@ class _AddProductPageState extends State<AddProductPage> {
   String? _required(String? v, String what) =>
       (v ?? '').trim().isEmpty ? 'Please enter $what' : null;
 
+  /// Optional. When given it must be a real ISBN — 10 or 13 characters with a
+  /// correct check digit, so an arbitrary number is refused. Editing a book
+  /// that was saved with an ISBN which never passed this (older data) is not
+  /// blocked while that ISBN is left as it is.
   String? _validateIsbn(String? v) {
-    final digits = (v ?? '').replaceAll(RegExp(r'[\s-]'), '');
-    if (digits.isEmpty) return null; // optional
-    if (!RegExp(r'^(\d{13}|\d{9}[\dXx])$').hasMatch(digits)) {
-      return 'ISBN must be 10 or 13 digits';
-    }
-    return null;
+    final raw = (v ?? '').trim();
+    if (raw.isEmpty) return null;
+    final unchanged = _isEdit && cleanIsbn(raw) == cleanIsbn(_initial!.isbn);
+    if (unchanged) return null;
+    return toIsbn13(raw) == null ? 'Enter a valid 10 or 13 digit ISBN' : null;
   }
 
   String? _validatePrice(String? v) {
