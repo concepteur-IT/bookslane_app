@@ -4,19 +4,24 @@ import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
 
-/// One product row. The eye opens the full details; the pencil edits the
-/// quantity, which is all this screen can change.
+/// One product row. The eye opens the full details, the pencil edits the book
+/// and the bin (owner only) asks thinkerslane to delete it.
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
     required this.product,
     this.onViewDetails,
     this.onEditQuantity,
+    this.onDelete,
   });
 
   final Product product;
   final VoidCallback? onViewDetails;
   final VoidCallback? onEditQuantity;
+
+  /// The bin: asks thinkerslane to delete the book. Null hides it (the owner
+  /// only, not a team member).
+  final VoidCallback? onDelete;
 
   static const double _coverWidth = 72;
 
@@ -108,6 +113,17 @@ class ProductCard extends StatelessWidget {
                     icon: Icons.edit_outlined,
                     iconColor: AppColors.brandPrimary,
                   ),
+                  if (onDelete != null) ...[
+                    const SizedBox(width: AppSpacing.xs),
+                    _SquareAction(
+                      key: const Key('delete-product'),
+                      tooltip: 'Delete',
+                      onPressed: onDelete,
+                      background: AppColors.errorBackground,
+                      icon: Icons.delete_outline_rounded,
+                      iconColor: AppColors.errorText,
+                    ),
+                  ],
                 ],
               ),
             ],
@@ -121,6 +137,7 @@ class ProductCard extends StatelessWidget {
 /// A small square icon button — the same shape as BookCard's actions.
 class _SquareAction extends StatelessWidget {
   const _SquareAction({
+    super.key,
     required this.tooltip,
     required this.onPressed,
     required this.background,

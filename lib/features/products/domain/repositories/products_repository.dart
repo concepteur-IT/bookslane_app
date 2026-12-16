@@ -43,6 +43,10 @@ abstract interface class ProductsRepository {
   /// One of the publisher's books with every editable field.
   Future<EditableProduct> fetchForEdit(int productId);
 
+  /// Asks thinkerslane to delete a book. Thinkerslane's admin approves or
+  /// rejects it, so the book is still listed afterwards.
+  Future<void> requestDelete(int productId);
+
   /// Saves an edit. [draft] has every field; its `images` are empty to keep
   /// the current pictures, or 1–3 files to replace them.
   Future<void> updateProduct(int productId, ProductDraft draft);

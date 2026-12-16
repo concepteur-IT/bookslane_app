@@ -91,6 +91,9 @@ void main() {
 
 class _FakeProducts implements ProductsRepository {
   @override
+  Future<void> requestDelete(int productId) async {}
+
+  @override
   Future<IsbnLookup> lookupIsbn(String isbn) =>
       throw UnimplementedError('lookupIsbn');
 

@@ -389,6 +389,38 @@ void main() {
       );
     });
 
+    test('requestDelete posts to /products/:id/delete-request', () async {
+      final t = build((_) => (status: 200, body: {'status': 'requested'}));
+
+      await t.repo.requestDelete(3244);
+
+      final request = t.adapter.requests.single;
+      expect(request.method, 'POST');
+      expect(request.path, '/products/3244/delete-request');
+    });
+
+    test('requestDelete: a book that is not theirs reads as not found', () async {
+      final t = build(
+        (_) => (
+          status: 404,
+          body: {
+            'statusCode': 404,
+            'message': 'Product not found.',
+            'errorCode': 'PRODUCT_NOT_FOUND',
+          },
+        ),
+      );
+
+      await expectLater(
+        t.repo.requestDelete(1),
+        throwsA(
+          isA<ApiFailure>()
+              .having((f) => f.errorCode, 'errorCode', 'PRODUCT_NOT_FOUND')
+              .having((f) => f.message, 'message', 'That product is no longer available.'),
+        ),
+      );
+    });
+
     test('surfaces the validation message on a rejected quantity', () async {
       final t = build(
         (_) => (

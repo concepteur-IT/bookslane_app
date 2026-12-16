@@ -96,6 +96,9 @@ class _StubShop implements ShopRepository {
 
 class _StubProducts implements ProductsRepository {
   @override
+  Future<void> requestDelete(int productId) async {}
+
+  @override
   Future<IsbnLookup> lookupIsbn(String isbn) =>
       throw UnimplementedError('lookupIsbn');
 

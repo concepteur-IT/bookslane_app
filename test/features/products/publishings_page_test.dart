@@ -2,6 +2,7 @@ import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
+import 'package:bookslane_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
 import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
@@ -12,6 +13,8 @@ import 'package:bookslane_app/features/products/domain/repositories/products_rep
 import 'package:bookslane_app/features/products/presentation/pages/publishings_page.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_card.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_details_dialog.dart';
+
+import '../books/delete_requests_support.dart' show AuthAs;
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart'
     show FlutterQuillLocalizations;
@@ -45,6 +48,16 @@ class _FakeBooks implements BooksRepository {
 }
 
 class FakeProductsRepository implements ProductsRepository {
+  /// Every product a delete request was filed for; [deleteFailure] makes it fail.
+  final List<int> deleteRequests = [];
+  ApiFailure? deleteFailure;
+
+  @override
+  Future<void> requestDelete(int productId) async {
+    if (deleteFailure != null) throw deleteFailure!;
+    deleteRequests.add(productId);
+  }
+
   @override
   Future<IsbnLookup> lookupIsbn(String isbn) =>
       throw UnimplementedError('lookupIsbn');
@@ -166,8 +179,9 @@ class FakeProductsRepository implements ProductsRepository {
 
 Future<void> pumpPage(
   WidgetTester tester,
-  FakeProductsRepository repository,
-) async {
+  FakeProductsRepository repository, {
+  AuthProvider? auth,
+}) async {
   tester.view.physicalSize = const Size(390 * 3, 1400 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -175,6 +189,7 @@ Future<void> pumpPage(
   await tester.pumpWidget(
     MultiProvider(
       providers: [
+        if (auth != null) ChangeNotifierProvider<AuthProvider>.value(value: auth),
         Provider<ProductsRepository>.value(value: repository),
         Provider<BooksRepository>.value(value: _FakeBooks()),
       ],
@@ -494,5 +509,82 @@ void main() {
 
     expect(find.text("Filter options couldn't be loaded."), findsOneWidget);
     expect(find.byType(ProductCard), findsOneWidget);
+  });
+
+  group('the bin — ask thinkerslane to delete a publishing', () {
+    testWidgets('asks first, then files the request and the book stays listed', (
+      tester,
+    ) async {
+      final repository = FakeProductsRepository();
+      await pumpPage(tester, repository);
+
+      await tester.tap(find.byKey(const Key('delete-product')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ask thinkerslane to delete?'), findsOneWidget);
+      expect(repository.deleteRequests, isEmpty, reason: 'nothing before confirming');
+
+      await tester.tap(find.byKey(const Key('confirm-delete-product')));
+      await tester.pumpAndSettle();
+
+      expect(repository.deleteRequests, [3244]);
+      expect(find.byType(ProductCard), findsOneWidget, reason: 'thinkerslane decides');
+      expect(
+        find.textContaining('was sent to thinkerslane'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Cancel sends nothing', (tester) async {
+      final repository = FakeProductsRepository();
+      await pumpPage(tester, repository);
+
+      await tester.tap(find.byKey(const Key('delete-product')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deleteRequests, isEmpty);
+      expect(find.text('Ask thinkerslane to delete?'), findsNothing);
+    });
+
+    testWidgets('a refusal is shown and nothing changes', (tester) async {
+      final repository = FakeProductsRepository()
+        ..deleteFailure = const ApiFailure(
+          'That product is no longer available.',
+          errorCode: 'PRODUCT_NOT_FOUND',
+          statusCode: 404,
+        );
+      await pumpPage(tester, repository);
+
+      await tester.tap(find.byKey(const Key('delete-product')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-delete-product')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('That product is no longer available.'), findsOneWidget);
+      expect(find.byType(ProductCard), findsOneWidget);
+    });
+
+    testWidgets('a team member has no bin', (tester) async {
+      final auth = AuthProvider(AuthAs(member: true));
+      await auth.bootstrap();
+      await pumpPage(tester, FakeProductsRepository(), auth: auth);
+
+      expect(find.byKey(const Key('delete-product')), findsNothing);
+      expect(find.byTooltip('Edit book'), findsOneWidget);
+    });
+
+    testWidgets('the owner has it, and three icons fit a narrow phone', (
+      tester,
+    ) async {
+      final auth = AuthProvider(AuthAs());
+      await auth.bootstrap();
+      await pumpPage(tester, FakeProductsRepository(), auth: auth);
+      tester.view.physicalSize = const Size(320 * 3, 1400 * 3);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('delete-product')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

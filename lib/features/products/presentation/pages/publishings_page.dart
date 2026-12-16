@@ -7,6 +7,7 @@ import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
+import 'package:bookslane_app/features/auth/presentation/is_team_member.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 import 'package:bookslane_app/features/products/domain/entities/editable_product.dart';
 import 'package:bookslane_app/features/products/domain/entities/product.dart';
@@ -92,6 +93,64 @@ class _PublishingsView extends StatelessWidget {
     }
   }
 
+  /// The bin: asks first, then files a delete request with thinkerslane. Its
+  /// admin decides, so the book stays in the list for now.
+  Future<void> _requestDelete(BuildContext context, Product product) async {
+    final products = context.read<ProductsRepository>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Ask thinkerslane to delete?'),
+        content: Text(
+          'A delete request for "${product.name}" will be sent to thinkerslane. '
+          'The book stays listed until their admin approves it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('confirm-delete-product'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.ctaBackground,
+            ),
+            child: const Text('Send request'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const Center(child: CircularProgressIndicator()),
+      ),
+    );
+    ApiFailure? failed;
+    try {
+      await products.requestDelete(product.id);
+    } on ApiFailure catch (failure) {
+      failed = failure;
+    } finally {
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+    }
+    if (!context.mounted) return;
+
+    if (failed != null) {
+      AppToast.error(context, failed.message);
+    } else {
+      AppToast.success(
+        context,
+        'Delete request for "${product.name}" was sent to thinkerslane.',
+      );
+    }
+  }
+
   Future<void> _addProduct(BuildContext context) async {
     final provider = context.read<ProductsProvider>();
     final products = context.read<ProductsRepository>();
@@ -156,7 +215,11 @@ class _PublishingsView extends StatelessWidget {
           ),
 
           Expanded(
-            child: _Body(provider: provider, onEdit: _editProduct),
+            child: _Body(
+              provider: provider,
+              onEdit: _editProduct,
+              onDelete: _requestDelete,
+            ),
           ),
         ],
       ),
@@ -227,10 +290,15 @@ class _PublishingsToolbarState extends State<_PublishingsToolbar> {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.provider, required this.onEdit});
+  const _Body({
+    required this.provider,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final ProductsProvider provider;
   final Future<void> Function(BuildContext, Product) onEdit;
+  final Future<void> Function(BuildContext, Product) onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -267,6 +335,10 @@ class _Body extends StatelessWidget {
               product: product,
               onViewDetails: () => ProductDetailsDialog.show(context, product),
               onEditQuantity: () => onEdit(context, product),
+              // The owner only: a team member can't delete a publishing.
+              onDelete: isTeamMember(context)
+                  ? null
+                  : () => onDelete(context, product),
             ),
             const SizedBox(height: AppSpacing.sm),
           ],

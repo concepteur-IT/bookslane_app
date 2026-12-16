@@ -45,6 +45,11 @@ abstract final class ApiEndpoints {
   /// thinkerslane refuses a duplicate when the book is saved).
   static String productIsbn(String isbn) => '/products/isbn/$isbn';
 
+  /// Asks thinkerslane to delete one of the publisher's My Publishings books
+  /// (`POST`, publisher only). Thinkerslane's admin decides, so the book stays
+  /// listed until then.
+  static String productDeleteRequest(int id) => '/products/$id/delete-request';
+
   /// What the My Store filter panel can offer for a selection — takes the
   /// list's filter params.
   static const String bookFilters = '/books/filters';

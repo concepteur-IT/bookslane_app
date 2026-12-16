@@ -88,3 +88,9 @@ again also restores that member; another publisher cannot use the address. API s
 - **Activity** words the new history rows: "asked to delete", "deleted", "cancelled the delete of".
 - Code: `lib/features/books/` (`delete_request.dart`, `delete_requests_repository_impl.dart`,
   `delete_requests_provider.dart` with the shared badge, `delete_requests_page.dart`, `delete_requests_banner.dart`).
+
+## My Publishings delete (step 1b.17)
+
+The owner (not a team member) has a bin on each My Publishings book. It asks, then files a delete request with
+thinkerslane (`POST /v1/products/:id/delete-request`); thinkerslane's admin approves or rejects it, so the book stays
+listed until then. See `bookslane-api/docs/execution/phase-1b-team-trial.md`, step 1b.17.

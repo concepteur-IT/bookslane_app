@@ -88,6 +88,11 @@ class ProductsRemoteDataSource {
     return ProductModel.fromJson(_asJsonObject(response.data));
   }
 
+  /// `POST /v1/products/:id/delete-request` — files the request with thinkerslane.
+  Future<void> requestDelete(int productId) async {
+    await apiClient.dio.post<dynamic>(ApiEndpoints.productDeleteRequest(productId));
+  }
+
   /// Public book data for an ISBN — `GET /v1/products/isbn/:isbn`.
   Future<IsbnLookup> lookupIsbn(String isbn) async {
     final response = await apiClient.dio.get<dynamic>(

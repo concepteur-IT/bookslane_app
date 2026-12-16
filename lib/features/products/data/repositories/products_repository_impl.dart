@@ -64,6 +64,23 @@ class ProductsRepositoryImpl implements ProductsRepository {
   }
 
   @override
+  Future<void> requestDelete(int productId) async {
+    try {
+      await remoteDataSource.requestDelete(productId);
+    } on DioException catch (error) {
+      final failure = mapDioException(error);
+      if (failure.errorCode == 'PRODUCT_NOT_FOUND') {
+        throw const ApiFailure(
+          'That product is no longer available.',
+          errorCode: 'PRODUCT_NOT_FOUND',
+          statusCode: 404,
+        );
+      }
+      throw failure;
+    }
+  }
+
+  @override
   Future<Product> updateQuantity({
     required int productId,
     required int quantity,
