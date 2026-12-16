@@ -30,6 +30,7 @@ class AuthProvider extends ChangeNotifier {
   bool _signingOut = false;
   bool _sessionEnded = false;
   String? _sessionEndCode;
+  bool _sessionEndWasMember = false;
   String? _rememberedEmail;
 
   AuthStatus get status => _status;
@@ -52,6 +53,10 @@ class AuthProvider extends ChangeNotifier {
   /// The API's `errorCode` for [sessionEnded] (e.g. `SESSION_REPLACED`), or null
   /// when it gave none.
   String? get sessionEndCode => _sessionEndCode;
+
+  /// Whether the account whose session ended was a team member's — the message
+  /// then says to ask the shop owner.
+  bool get sessionEndWasMember => _sessionEndWasMember;
 
   /// The email of the account whose session was ended, to prefill the login
   /// form. Null after a deliberate sign-out: the next person on a shared device
@@ -168,6 +173,7 @@ class AuthProvider extends ChangeNotifier {
     if (_signingOut || _status == AuthStatus.unauthenticated) return;
     _sessionEnded = true;
     _sessionEndCode = errorCode;
+    _sessionEndWasMember = _user?.isMember ?? false;
     _rememberedEmail = _user?.email;
     _setSession(null);
   }

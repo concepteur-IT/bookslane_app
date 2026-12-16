@@ -5,6 +5,8 @@ import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
+import 'package:bookslane_app/features/auth/presentation/is_team_member.dart';
+import 'package:bookslane_app/features/books/domain/entities/delete_request.dart';
 import 'package:bookslane_app/features/books/domain/entities/book.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
@@ -14,6 +16,7 @@ import 'package:bookslane_app/features/books/presentation/widgets/book_card.dart
 import 'package:bookslane_app/features/books/presentation/widgets/book_details_dialog.dart';
 import 'package:bookslane_app/features/books/presentation/widgets/add_book.dart';
 import 'package:bookslane_app/features/products/presentation/pages/publishings_page.dart';
+import 'package:bookslane_app/features/books/presentation/pages/isbn_scanner_page.dart';
 
 /// One Books shelf, chosen by [source]:
 ///
@@ -158,17 +161,26 @@ class _StoreBookListView extends StatelessWidget {
 
   /// The bin icon: asks first, because it cannot be undone, then deletes the
   /// book and its cover. Past orders are kept and show the book as deleted.
+  ///
+  /// A team member cannot delete: theirs asks the shop owner instead. The book
+  /// is hidden at once and the owner confirms (it is deleted) or cancels (it
+  /// comes back).
   Future<void> _deleteBook(BuildContext context, Book book) async {
     final provider = context.read<BooksProvider>();
+    final asking = readIsTeamMember(context);
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete this book?'),
+        title: Text(asking ? 'Ask the owner to delete?' : 'Delete this book?'),
         content: Text(
-          '"${book.title}" and its cover image will be deleted for good. '
-          'Orders that include it are kept, and will show that the book '
-          'has been deleted.',
+          asking
+              ? '"${book.title}" will be hidden now and sent to the shop '
+                    'owner, who confirms the deletion or cancels it and '
+                    'brings the book back.'
+              : '"${book.title}" and its cover image will be deleted for good. '
+                    'Orders that include it are kept, and will show that the '
+                    'book has been deleted.',
         ),
         actions: [
           TextButton(
@@ -176,20 +188,27 @@ class _StoreBookListView extends StatelessWidget {
             child: const Text('Cancel'),
           ),
           TextButton(
+            key: const Key('confirm-delete'),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.ctaBackground,
             ),
-            child: const Text('Delete'),
+            child: Text(asking ? 'Ask owner' : 'Delete'),
           ),
         ],
       ),
     );
     if (confirmed != true || !context.mounted) return;
+    final requests = asking ? context.read<DeleteRequestsRepository>() : null;
 
     final done = await _withSpinner(context, () async {
       try {
-        await provider.deleteBook(book);
+        if (requests != null) {
+          await requests.ask(book.id);
+          await provider.refresh();
+        } else {
+          await provider.deleteBook(book);
+        }
         return true;
       } on ApiFailure catch (failure) {
         if (context.mounted) AppToast.error(context, failure.message);
@@ -197,7 +216,12 @@ class _StoreBookListView extends StatelessWidget {
       }
     });
     if (done == true && context.mounted) {
-      AppToast.success(context, '${book.title} deleted.');
+      AppToast.success(
+        context,
+        asking
+            ? '"${book.title}" was sent to the shop owner to confirm.'
+            : '${book.title} deleted.',
+      );
     }
   }
 
@@ -294,6 +318,7 @@ class _StoreToolbarState extends State<_StoreToolbar> {
     return ListToolbar(
       key: _anchor,
       searchHint: 'Title, author, SKU or ISBN',
+      scanner: IsbnScannerPage.open,
       filterCount: provider.filters.activeCount(
         BooksProvider.filterSpec.initial,
       ),
@@ -352,6 +377,7 @@ class _StoreBody extends StatelessWidget {
               book: book,
               onViewDetails: () => onViewDetails(context, book),
               onEdit: () => onEdit(context, book),
+              // A team member cannot delete books (the server refuses too).
               onDelete: () => onDelete(context, book),
             ),
             const SizedBox(height: AppSpacing.sm),

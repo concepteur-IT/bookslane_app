@@ -33,6 +33,11 @@ OrderLine _lineFromJson(Map<String, dynamic> json) => OrderLine(
 OrderRecord orderRecordFromJson(Map<String, dynamic> json) {
   final items = json['items'];
   final customer = json['customer'];
+  final seller = json['seller'];
+  final placedFrom = json['placed_from'];
+  final device = placedFrom is Map
+      ? jsonString(placedFrom['device_name']).trim()
+      : '';
   return OrderRecord(
     id: jsonString(json['id']),
     orderNumber: jsonString(json['order_number']),
@@ -43,6 +48,14 @@ OrderRecord orderRecordFromJson(Map<String, dynamic> json) {
     itemCount: jsonInt(json['item_count']),
     placedAt: _date(json['placed_at']),
     paymentMethod: json['payment_method'] as String?,
+    seller: seller is Map<String, dynamic>
+        ? OrderSeller(
+            id: jsonString(seller['id']),
+            name: jsonString(seller['name']).trim(),
+            role: jsonString(seller['role']).trim(),
+          )
+        : null,
+    placedFromDevice: device.isEmpty ? null : device,
     customer: customer is Map<String, dynamic>
         ? OrderCustomer(
             name: jsonString(customer['name']).trim(),

@@ -11,7 +11,11 @@ enum OrdersStatus { initial, loading, ready, error }
 /// The Orders tab's list: search, filters, sort and paging all run on the
 /// server (`GET /v1/orders`), so totals and page counts are always honest.
 class OrdersListProvider extends ChangeNotifier {
-  OrdersListProvider(this._repository, {this.pageSize = 20});
+  OrdersListProvider(
+    this._repository, {
+    this.pageSize = 20,
+    String? initialSellerId,
+  }) : _sellerId = initialSellerId;
 
   final OrdersRepository _repository;
   final int pageSize;
@@ -23,6 +27,10 @@ class OrdersListProvider extends ChangeNotifier {
   String _search = '';
   OrderFilters _filters = OrderFilters.initial;
   OrderSort _sort = OrderSort.initial;
+
+  /// Whose sales (`me` / a member's id); null = everyone's. Set from the seller
+  /// bar that is shared with the dashboard, so it survives panel edits.
+  String? _sellerId;
   int _currentPage = 1;
 
   /// Typing shouldn't fire a request per keystroke.
@@ -35,6 +43,7 @@ class OrdersListProvider extends ChangeNotifier {
   List<OrderRecord> get orders => _page?.items ?? const [];
   String? get errorMessage => _errorMessage;
   OrderFilters get filters => _filters;
+  String? get sellerId => _sellerId;
   OrderSort get sort => _sort;
   int get currentPage => _currentPage;
   int get totalPages => _page?.totalPages ?? 1;
@@ -60,7 +69,19 @@ class OrdersListProvider extends ChangeNotifier {
   /// What the filter panel can offer if the user keeps [draft], for the
   /// current search. Throws [ApiFailure].
   Future<OrderFacets> loadFacets(OrderFilters draft) =>
-      _repository.fetchFilters(draft, search: _search);
+      _repository.fetchFilters(_withSeller(draft), search: _search);
+
+  OrderFilters _withSeller(OrderFilters f) => _sellerId == null
+      ? f.copyWith(clearSellerId: true)
+      : f.copyWith(sellerId: _sellerId);
+
+  /// Narrows the list to one seller (null = everyone). A repeat is ignored.
+  Future<void> setSeller(String? sellerId) {
+    if (_sellerId == sellerId) return Future.value();
+    _sellerId = sellerId;
+    _currentPage = 1;
+    return _fetch();
+  }
 
   void setSearch(String value) {
     if (_search == value) return;
@@ -109,7 +130,7 @@ class OrdersListProvider extends ChangeNotifier {
         page: _currentPage,
         limit: pageSize,
         search: _search,
-        filters: _filters,
+        filters: _withSeller(_filters),
         sort: _sort,
       );
 

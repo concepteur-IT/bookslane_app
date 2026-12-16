@@ -26,12 +26,19 @@ import 'package:bookslane_app/features/invoice/data/invoice_service.dart';
 import 'package:bookslane_app/features/profile/data/profile_repository_impl.dart';
 import 'package:bookslane_app/features/profile/domain/repositories/profile_repository.dart';
 import 'package:bookslane_app/features/products/data/datasources/products_remote_datasource.dart';
+import 'package:bookslane_app/features/books/data/repositories/delete_requests_repository_impl.dart';
+import 'package:bookslane_app/features/books/domain/entities/delete_request.dart';
+import 'package:bookslane_app/features/team/data/catalogue_activity_repository_impl.dart';
+import 'package:bookslane_app/features/team/data/team_repository_impl.dart';
+import 'package:bookslane_app/features/team/domain/catalogue_activity.dart';
+import 'package:bookslane_app/features/team/domain/team.dart';
 import 'package:bookslane_app/features/shop/data/datasources/shop_remote_datasource.dart';
 import 'package:bookslane_app/features/shop/data/repositories/shop_repository_impl.dart';
 import 'package:bookslane_app/features/shop/domain/repositories/shop_repository.dart';
 import 'package:bookslane_app/features/products/data/repositories/products_repository_impl.dart';
 import 'package:bookslane_app/features/products/domain/repositories/products_repository.dart';
-import 'package:flutter_quill/flutter_quill.dart' show FlutterQuillLocalizations;
+import 'package:flutter_quill/flutter_quill.dart'
+    show FlutterQuillLocalizations;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +77,9 @@ class _BooksLaneState extends State<BooksLane> {
   late final ProfileRepository _profileRepository;
   late final InvoiceService _invoiceService;
   late final DashboardRepository _dashboardRepository;
+  late final TeamRepository _teamRepository;
+  late final CatalogueActivityRepository _activityRepository;
+  late final DeleteRequestsRepository _deleteRequestsRepository;
 
   @override
   void initState() {
@@ -115,6 +125,13 @@ class _BooksLaneState extends State<BooksLane> {
     _invoiceService = DeviceInvoiceService(profiles: _profileRepository);
 
     _dashboardRepository = DashboardRepositoryImpl(apiClient: _apiClient);
+    _teamRepository = TeamRepositoryImpl(apiClient: _apiClient);
+    _activityRepository = CatalogueActivityRepositoryImpl(
+      apiClient: _apiClient,
+    );
+    _deleteRequestsRepository = DeleteRequestsRepositoryImpl(
+      apiClient: _apiClient,
+    );
 
     _authProvider = AuthProvider(repository);
     // Checks the stored token; the splash stays up until it answers.
@@ -143,13 +160,19 @@ class _BooksLaneState extends State<BooksLane> {
         Provider<ProfileRepository>.value(value: _profileRepository),
         Provider<InvoiceService>.value(value: _invoiceService),
         Provider<DashboardRepository>.value(value: _dashboardRepository),
+        Provider<TeamRepository>.value(value: _teamRepository),
+        Provider<CatalogueActivityRepository>.value(value: _activityRepository),
+        Provider<DeleteRequestsRepository>.value(
+          value: _deleteRequestsRepository,
+        ),
       ],
       child: MaterialApp(
         navigatorKey: _navigatorKey,
         title: AppConstants.appName,
         debugShowCheckedModeBanner: false,
         // The rich-text editor's toolbar needs its own strings.
-        localizationsDelegates: FlutterQuillLocalizations.localizationsDelegates,
+        localizationsDelegates:
+            FlutterQuillLocalizations.localizationsDelegates,
         supportedLocales: FlutterQuillLocalizations.supportedLocales,
         // Every colour, type style, radius and motion token lives in
         // lib/core/theme - never style a widget with a raw value.

@@ -29,6 +29,34 @@ void main() {
     }
   });
 
+  test('a team member is told whom to ask', () {
+    expect(
+      sessionEndMessage(AuthErrorCode.teamTrialEnded, isMember: true),
+      "Your shop's free team period has ended. Please ask the shop owner.",
+    );
+    expect(
+      sessionEndMessage(AuthErrorCode.workerSuspended, isMember: true),
+      'Your access was turned off by the shop owner.',
+    );
+    // The owner's Log out button ends the session as SESSION_ENDED.
+    expect(
+      sessionEndMessage(AuthErrorCode.sessionEnded, isMember: true),
+      'You were logged out by the shop owner.',
+    );
+    // Someone who is not a team member is never told to ask a shop owner.
+    expect(
+      sessionEndMessage(AuthErrorCode.sessionEnded),
+      'Your session has ended. Please sign in again.',
+    );
+  });
+
+  test('a second phone is refused with the agreed wording', () {
+    expect(
+      signedInElsewhereMessage,
+      startsWith('You are already signed in on another device. Please log out from that device first.'),
+    );
+  });
+
   test('no reason, or one we do not know, still gets a plain message', () {
     const fallback = 'Your session has ended. Please sign in again.';
     expect(sessionEndMessage(null), fallback);
@@ -40,9 +68,10 @@ void main() {
       ...AuthErrorCode.sessionEnding,
       AuthErrorCode.roleNotAllowed,
       null,
-    ].map(sessionEndMessage).join(' ').toLowerCase();
+    ].map((c) => sessionEndMessage(c, isMember: true)).join(' ').toLowerCase();
+    final signIn = '$signedInElsewhereMessage $ownerInactiveMessage'.toLowerCase();
     for (final word in ['upgrade', 'subscribe', 'price', 'plan', 'pay']) {
-      expect(all.contains(word), isFalse, reason: word);
+      expect('$all $signIn'.contains(word), isFalse, reason: word);
     }
   });
 }

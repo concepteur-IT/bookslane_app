@@ -1,7 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'package:bookslane_app/core/theme/theme.dart';
+import 'package:provider/provider.dart';
+
+import 'package:bookslane_app/features/auth/presentation/is_team_member.dart';
 import 'package:bookslane_app/features/books/domain/entities/book.dart';
+import 'package:bookslane_app/features/books/presentation/pages/delete_requests_page.dart';
+import 'package:bookslane_app/features/books/presentation/providers/delete_requests_provider.dart';
+import 'package:bookslane_app/features/team/presentation/pages/activity_page.dart';
+import 'package:bookslane_app/features/team/presentation/providers/seller_filter_controller.dart';
 
 /// The Books tab's first screen: pick a shelf.
 ///
@@ -44,8 +51,71 @@ class BooksHubPage extends StatelessWidget {
           icon: Icons.auto_stories_outlined,
           onPressed: () => onSourceSelected(BookSource.publishings),
         ),
+
+        // Publisher only: books a team member asked to delete, waiting for a
+        // decision.
+        if (!isTeamMember(context)) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const _DeleteRequestsButton(),
+        ],
+
+        // Publisher only: who added or edited what. A team member sees
+        // "Last edited by" on each book instead.
+        if (!isTeamMember(context)) ...[
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton.icon(
+            key: const Key('open-activity'),
+            icon: const Icon(Icons.history_rounded),
+            label: const Text('Activity — who edited books'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                // The Activity page reuses the dashboard's list of team
+                // members for its filter.
+                builder: (_) =>
+                    ChangeNotifierProvider<SellerFilterController>.value(
+                      value: context.read<SellerFilterController>(),
+                      child: const ActivityPage(),
+                    ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
+  }
+}
+
+/// "Delete requests (2)": books a team member asked to delete. The count is the
+/// dashboard's shared one, so it is right on arrival and after each decision.
+class _DeleteRequestsButton extends StatelessWidget {
+  const _DeleteRequestsButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final badge = _maybeBadge(context);
+    final count = badge?.count ?? 0;
+    return OutlinedButton.icon(
+      key: const Key('open-delete-requests'),
+      icon: Badge(
+        isLabelVisible: count > 0,
+        label: Text('$count'),
+        child: const Icon(Icons.delete_sweep_outlined),
+      ),
+      label: Text(
+        count > 0
+            ? 'Delete requests — $count waiting'
+            : 'Delete requests from your team',
+      ),
+      onPressed: () => openDeleteRequests(context),
+    );
+  }
+
+  static DeleteRequestsBadge? _maybeBadge(BuildContext context) {
+    try {
+      return context.watch<DeleteRequestsBadge>();
+    } on ProviderNotFoundException {
+      return null;
+    }
   }
 }
 

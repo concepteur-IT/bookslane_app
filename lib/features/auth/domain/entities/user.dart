@@ -8,7 +8,21 @@ class User {
     required this.email,
     this.name,
     this.mustChangePassword = false,
+    this.role = publisherRole,
+    this.ownerId,
   });
+
+  static const String publisherRole = 'publisher';
+  static const String workerRole = 'worker';
+
+  /// `publisher` or `worker` (a team member). Older servers send none: a publisher.
+  final String role;
+
+  /// The publisher whose shop this account works in (themselves, for a publisher).
+  final String? ownerId;
+
+  /// A team member: sells inside someone else's shop and cannot manage the team.
+  bool get isMember => role == workerRole;
 
   /// Always held as a [String].
   ///
@@ -56,11 +70,15 @@ class User {
     String? email,
     String? name,
     bool? mustChangePassword,
+    String? role,
+    String? ownerId,
   }) => User(
     id: id ?? this.id,
     email: email ?? this.email,
     name: name ?? this.name,
     mustChangePassword: mustChangePassword ?? this.mustChangePassword,
+    role: role ?? this.role,
+    ownerId: ownerId ?? this.ownerId,
   );
 
   @override
@@ -70,10 +88,13 @@ class User {
           other.id == id &&
           other.email == email &&
           other.name == name &&
-          other.mustChangePassword == mustChangePassword;
+          other.mustChangePassword == mustChangePassword &&
+          other.role == role &&
+          other.ownerId == ownerId;
 
   @override
-  int get hashCode => Object.hash(id, email, name, mustChangePassword);
+  int get hashCode =>
+      Object.hash(id, email, name, mustChangePassword, role, ownerId);
 
   @override
   String toString() => 'User(id: $id, email: $email, name: $name)';

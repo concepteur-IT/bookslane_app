@@ -10,6 +10,7 @@ import 'package:bookslane_app/features/profile/domain/repositories/profile_repos
 import 'package:bookslane_app/features/profile/presentation/providers/profile_provider.dart';
 import 'package:bookslane_app/features/profile/presentation/widgets/logo_card.dart';
 import 'package:bookslane_app/features/profile/presentation/widgets/payment_qr_card.dart';
+import 'package:bookslane_app/features/team/presentation/widgets/team_entry_card.dart';
 
 /// The Profile tab: the signed-in owner's `users` row, read-only. The branded
 /// app bar (with sign-out) and bottom bar come from DashboardPage.
@@ -76,6 +77,8 @@ class _ProfileView extends StatelessWidget {
           const SizedBox(height: AppSpacing.md),
           const PaymentQrCard(),
           const SizedBox(height: AppSpacing.md),
+          // Publisher only, and only while the server has the team feature on.
+          const TeamEntryCard(),
           _Section(
             title: 'Personal',
             rows: [

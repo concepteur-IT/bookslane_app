@@ -59,6 +59,12 @@ class OrderCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(formatDayTime(order.placedAt), style: AppTypography.caption),
+              if (order.seller != null)
+                Text(
+                  key: const Key('order-seller'),
+                  _soldBy(order),
+                  style: AppTypography.caption,
+                ),
 
               const Divider(height: AppSpacing.lg),
 
@@ -153,4 +159,11 @@ class OrderCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "Sold by Asha" — and, for the publisher, "· Pixel 7".
+String _soldBy(OrderRecord order) {
+  final who = order.seller!.name.isEmpty ? 'Unknown' : order.seller!.name;
+  final device = order.placedFromDevice;
+  return device == null ? 'Sold by $who' : 'Sold by $who · $device';
 }

@@ -7,10 +7,7 @@ import 'package:bookslane_app/features/books/domain/entities/book_form_options.d
 /// any. Subjects are free text ("Fiction / Classics"), so this matches a whole
 /// category name inside them, case-insensitively, and otherwise returns null
 /// so the dropdown is left for the user.
-BookCategory? matchCategory(
-  List<BookCategory> options,
-  List<String> subjects,
-) {
+BookCategory? matchCategory(List<BookCategory> options, List<String> subjects) {
   final haystack = subjects.map((s) => s.toLowerCase()).toList();
   for (final category in options) {
     final name = category.name.toLowerCase().trim();

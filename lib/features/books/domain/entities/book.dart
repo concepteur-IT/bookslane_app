@@ -23,6 +23,8 @@ class Book {
     required this.isActive,
     required this.addedOn,
     this.imageUrl,
+    this.addedBy,
+    this.lastEditedBy,
   });
 
   final String id;
@@ -42,6 +44,24 @@ class Book {
   /// cover was uploaded and app-api has a public storage URL configured.
   final String? imageUrl;
 
+  /// Who added the book, by name. Null for books from before the history
+  /// existed (and for My Publishings, whose history the publisher reads in
+  /// Activity).
+  final String? addedBy;
+
+  /// Who last edited it. Null when unknown.
+  final String? lastEditedBy;
+
+  /// "Last edited by Asha" (or "Added by Asha" before any edit); null when
+  /// nobody is recorded.
+  String? get editedByLine {
+    final edited = lastEditedBy;
+    if (edited != null && edited.isNotEmpty) return 'Last edited by $edited';
+    final added = addedBy;
+    if (added != null && added.isNotEmpty) return 'Added by $added';
+    return null;
+  }
+
   bool get isInStock => stock > 0;
 
   String get formattedPrice => '₹${(price / 100).toStringAsFixed(2)}';
@@ -55,6 +75,8 @@ class Book {
     isActive: isActive ?? this.isActive,
     addedOn: addedOn,
     imageUrl: imageUrl,
+    addedBy: addedBy,
+    lastEditedBy: lastEditedBy,
   );
 }
 

@@ -174,9 +174,24 @@ class AuthRepositoryImpl implements AuthRepository {
         }
         if (code == AuthErrorCode.sessionActiveElsewhere) {
           return const AuthFailure(
-            'You can log in on only one device at a time.',
+            signedInElsewhereMessage,
             kind: AuthFailureKind.activeElsewhere,
             code: AuthErrorCode.sessionActiveElsewhere,
+          );
+        }
+        // A team member whose access is over, switched off, or whose shop is
+        // closed. Fixed wording from the code, never the server's text.
+        final memberMessage = switch (code) {
+          AuthErrorCode.teamTrialEnded => teamTrialEndedMessage,
+          AuthErrorCode.workerSuspended => workerSuspendedMessage,
+          AuthErrorCode.ownerInactive => ownerInactiveMessage,
+          _ => null,
+        };
+        if (memberMessage != null) {
+          return AuthFailure(
+            memberMessage,
+            kind: AuthFailureKind.memberBlocked,
+            code: code,
           );
         }
         if (code == AuthErrorCode.roleNotAllowed) {

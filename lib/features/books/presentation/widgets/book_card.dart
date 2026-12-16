@@ -77,6 +77,16 @@ class BookCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: AppTypography.bodySmall,
                     ),
+                    if (book.editedByLine != null) ...[
+                      const SizedBox(height: AppSpacing.xxs),
+                      Text(
+                        book.editedByLine!,
+                        key: Key('edited-by-${book.id}'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.caption,
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.xs),
                     // A Wrap, not a Row: beside the cover, a narrow phone leaves too
                     // little width for both pills on one line.

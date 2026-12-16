@@ -11,6 +11,7 @@ import 'package:bookslane_app/features/auth/data/models/login_response.dart';
 import 'package:bookslane_app/features/auth/data/repositories/auth_repository_impl.dart';
 import 'package:bookslane_app/features/auth/domain/entities/auth_failure.dart';
 import 'package:bookslane_app/features/auth/domain/entities/user.dart';
+import 'package:bookslane_app/features/auth/domain/session_end_message.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -171,12 +172,51 @@ void main() {
               .having(
                 (f) => f.message,
                 'message',
-                'You can log in on only one device at a time.',
+                signedInElsewhereMessage,
               ),
         ),
       );
       // Nothing was stored: this device did not get a session.
       expect(t.store.access, isNull);
+    });
+
+    test('a team member sees who to ask, from the code and not the server text', () async {
+      for (final (code, text) in [
+        ('TEAM_TRIAL_ENDED', teamTrialEndedMessage),
+        ('WORKER_SUSPENDED', workerSuspendedMessage),
+        ('OWNER_INACTIVE', ownerInactiveMessage),
+      ]) {
+        final t = build({
+          'statusCode': 403,
+          'message': 'developer text that must not be shown',
+          'errorCode': code,
+        }, status: 403);
+        await expectLater(
+          t.repo.login(email: 'm@b.com', password: 'hunter2'),
+          throwsA(
+            isA<AuthFailure>()
+                .having((f) => f.kind, 'kind', AuthFailureKind.memberBlocked)
+                .having((f) => f.message, 'message', text)
+                .having((f) => f.code, 'code', code),
+          ),
+          reason: code,
+        );
+        expect(t.store.access, isNull);
+      }
+    });
+
+    test('the signed-in user carries the role and the shop it belongs to', () async {
+      final t = build({
+        ...loginPayload(),
+        'user': {'id': '11', 'email': 'asha@x.com', 'role': 'worker', 'owner_id': '5'},
+      });
+      final user = await t.repo.login(email: 'asha@x.com', password: 'hunter2');
+      expect(user.isMember, isTrue);
+      expect(user.ownerId, '5');
+      // Older servers send neither: a publisher, as before.
+      final old = await build(loginPayload()).repo.login(email: 'a@b.com', password: 'hunter2');
+      expect(old.isMember, isFalse);
+      expect(old.role, 'publisher');
     });
 
     test('a role that may not use the app gets the fixed wording', () async {

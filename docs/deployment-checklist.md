@@ -404,7 +404,7 @@ On a **real phone**, with the release APK (not a debug run):
 | API address in the app | build flag `API_BASE_URL` | the API subdomain (https) |
 | Environment | build flag `ENV` | which server you meant |
 | Categories | thinkerslane `tl_categories` | bookslane copy (`npm run categories:sync`) |
-| Roles | thinkerslane user roles | API `APP_PUBLISHER_ROLE_ID` (5), `APP_WORKER_ROLE_ID` (6) |
+| Roles | thinkerslane user roles | API `APP_PUBLISHER_ROLE_ID` (5), `APP_WORKER_ROLE_ID` (9) |
 
 ---
 

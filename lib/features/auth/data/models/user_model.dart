@@ -10,8 +10,12 @@ class UserModel {
     required this.email,
     this.name,
     this.mustChangePassword = false,
+    this.role = User.publisherRole,
+    this.ownerId,
   });
 
+  final String role;
+  final String? ownerId;
   final String id;
   final String email;
   final String? name;
@@ -26,6 +30,11 @@ class UserModel {
       name: json['name'] as String?,
       // Absent on older servers → false.
       mustChangePassword: json['must_change_password'] == true,
+      // Absent on servers from before team members: a publisher.
+      role: json['role'] == User.workerRole
+          ? User.workerRole
+          : User.publisherRole,
+      ownerId: json['owner_id'] == null ? null : User.parseId(json['owner_id']),
     );
   }
 
@@ -34,5 +43,7 @@ class UserModel {
     email: email,
     name: name,
     mustChangePassword: mustChangePassword,
+    role: role,
+    ownerId: ownerId,
   );
 }

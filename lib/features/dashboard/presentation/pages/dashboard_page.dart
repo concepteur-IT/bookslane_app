@@ -10,12 +10,20 @@ import 'package:bookslane_app/features/books/presentation/pages/books_hub_page.d
 import 'package:bookslane_app/features/cart/presentation/pages/cart_page.dart';
 import 'package:bookslane_app/features/cart/presentation/providers/cart_provider.dart';
 import 'package:bookslane_app/features/dashboard/presentation/widgets/dashboard_app_bar.dart';
+import 'package:bookslane_app/features/auth/presentation/is_team_member.dart';
+import 'package:bookslane_app/features/books/domain/entities/delete_request.dart';
+import 'package:bookslane_app/features/books/presentation/providers/delete_requests_provider.dart';
+import 'package:bookslane_app/features/books/presentation/widgets/delete_requests_banner.dart';
 import 'package:bookslane_app/features/dashboard/presentation/widgets/home_tab.dart';
 import 'package:bookslane_app/features/notifications/presentation/notifications_overlay.dart';
 import 'package:bookslane_app/features/notifications/presentation/widgets/app_notification.dart';
 import 'package:bookslane_app/features/orders/presentation/pages/orders_page.dart';
 import 'package:bookslane_app/features/profile/presentation/pages/profile_page.dart';
 import 'package:bookslane_app/features/shop/presentation/pages/shop_page.dart';
+import 'package:bookslane_app/features/dashboard/domain/dashboard_summary.dart';
+import 'package:bookslane_app/features/team/domain/team.dart';
+import 'package:bookslane_app/features/team/presentation/providers/seller_filter_controller.dart';
+import 'package:bookslane_app/features/team/presentation/widgets/team_banner.dart';
 
 /// The signed-in shell: app bar, the bottom bar, and whichever tab is open.
 ///
@@ -41,10 +49,31 @@ class _DashboardPageState extends State<DashboardPage> {
   int _shopGeneration = 0;
   bool _cartWasEmpty = true;
 
+  /// Whose sales the publisher is looking at — shared by Home and Orders. For
+  /// a team member it is switched off: they only ever see their own.
+  late final SellerFilterController _sellers;
+
+  /// "Free team access ends in N days", for the publisher and their team.
+  late final TeamBannerController _banner;
+
+  /// How many delete requests wait for the owner. Only the owner decides them,
+  /// so a team member neither loads nor sees it.
+  late final DeleteRequestsBadge _deleteRequests;
+
   @override
   void initState() {
     super.initState();
     _cart.addListener(_onCartChanged);
+    final isMember = context.read<AuthProvider>().user?.isMember ?? false;
+    _sellers = SellerFilterController(
+      context.read<DashboardRepository>(),
+      enabled: !isMember,
+    );
+    _banner = TeamBannerController(context.read<TeamRepository>())..load();
+    _deleteRequests = DeleteRequestsBadge(
+      context.read<DeleteRequestsRepository>(),
+    );
+    if (!isMember) _deleteRequests.load();
   }
 
   void _onCartChanged() {
@@ -210,6 +239,9 @@ class _DashboardPageState extends State<DashboardPage> {
   void dispose() {
     _cart.removeListener(_onCartChanged);
     _cart.dispose();
+    _sellers.dispose();
+    _banner.dispose();
+    _deleteRequests.dispose();
     super.dispose();
   }
 
@@ -226,8 +258,15 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider<CartProvider>.value(
-      value: _cart,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<CartProvider>.value(value: _cart),
+        ChangeNotifierProvider<SellerFilterController>.value(value: _sellers),
+        ChangeNotifierProvider<TeamBannerController>.value(value: _banner),
+        ChangeNotifierProvider<DeleteRequestsBadge>.value(
+          value: _deleteRequests,
+        ),
+      ],
       child: _buildShell(context),
     );
   }
@@ -262,7 +301,15 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
               ),
             ),
-      body: SafeArea(top: false, child: _body),
+      body: Column(
+        children: [
+          // Not over a focused inner page, which brings its own bar.
+          if (!_isInnerPage) const TeamBanner(),
+          if (!_isInnerPage && !isTeamMember(context))
+            const DeleteRequestsBanner(),
+          Expanded(child: SafeArea(top: false, child: _body)),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _navIndex,
         onDestinationSelected: _onDestinationSelected,

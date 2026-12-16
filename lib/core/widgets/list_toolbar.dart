@@ -16,6 +16,7 @@ class ListToolbar extends StatelessWidget {
     this.filterCount = 0,
     this.isSorted = false,
     this.trailing = const [],
+    this.scanner,
   });
 
   final ValueChanged<String> onSearchChanged;
@@ -32,6 +33,9 @@ class ListToolbar extends StatelessWidget {
   /// Extra buttons after sort — each gets the same gap before it.
   final List<Widget> trailing;
 
+  /// Adds a scan icon to the search box (an ISBN barcode, searched as typed).
+  final BarcodeScanner? scanner;
+
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -41,6 +45,7 @@ class ListToolbar extends StatelessWidget {
             dense: true,
             hintText: searchHint,
             onChanged: onSearchChanged,
+            scanner: scanner,
           ),
         ),
         const SizedBox(width: AppSpacing.xs),

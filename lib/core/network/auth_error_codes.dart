@@ -26,6 +26,32 @@ abstract final class AuthErrorCode {
   /// This build is older than the server's minimum (HTTP 426).
   static const String upgradeRequired = 'UPGRADE_REQUIRED';
 
+  // --- Free team (R1.1) — see bookslane-api docs/app-workers-flow.md ---------
+
+  /// The publisher's free period ended and no subscription is recorded.
+  static const String teamTrialEnded = 'TEAM_TRIAL_ENDED';
+
+  /// Both free seats are taken.
+  static const String seatLimit = 'SEAT_LIMIT';
+
+  /// The email already belongs to another account.
+  static const String emailInUse = 'EMAIL_IN_USE';
+
+  /// The member's access was turned off by the shop owner.
+  static const String workerSuspended = 'WORKER_SUSPENDED';
+
+  /// The shop owner's own account is not active.
+  static const String ownerInactive = 'OWNER_INACTIVE';
+
+  /// The server has the team feature switched off.
+  static const String teamDisabled = 'TEAM_DISABLED';
+
+  /// No such team member (or not one of yours).
+  static const String workerNotFound = 'WORKER_NOT_FOUND';
+
+  /// The password is too weak (8–72 characters with a letter and a number).
+  static const String weakPassword = 'WEAK_PASSWORD';
+
   /// After any of these the session is over for good: refreshing cannot help,
   /// the user has to sign in again.
   static const Set<String> sessionEnding = {
@@ -34,5 +60,8 @@ abstract final class AuthErrorCode {
     refreshReused,
     sessionExpired,
     sessionRequired,
+    // A team member whose access ended mid-session: nothing to refresh.
+    teamTrialEnded,
+    workerSuspended,
   };
 }

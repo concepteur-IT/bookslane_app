@@ -37,6 +37,11 @@ enum AuthFailureKind {
   /// `SESSION_ACTIVE_ELSEWHERE`); this sign-in was refused.
   activeElsewhere,
 
+  /// A team member who may not sign in right now: their shop's free period is
+  /// over, the owner turned them off, or the shop's account is closed. The
+  /// message says whom to ask; there is nothing to retry.
+  memberBlocked,
+
   /// This build is older than the server's minimum (426). The app shows the
   /// full-screen update page, so callers should not also show an error.
   upgradeRequired,

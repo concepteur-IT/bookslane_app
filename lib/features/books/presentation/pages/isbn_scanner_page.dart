@@ -16,9 +16,9 @@ class IsbnScannerPage extends StatefulWidget {
 
   /// Opens the scanner and resolves to the scanned ISBN-13, or null.
   static Future<String?> open(BuildContext context) {
-    return Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const IsbnScannerPage()),
-    );
+    return Navigator.of(
+      context,
+    ).push<String>(MaterialPageRoute(builder: (_) => const IsbnScannerPage()));
   }
 
   @override

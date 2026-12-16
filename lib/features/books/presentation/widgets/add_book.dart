@@ -349,7 +349,10 @@ class _AddBookFormState extends State<AddBookForm> {
       if (!mounted) return;
 
       if (result.alreadyInStore) {
-        AppToast.error(context, 'A book with this ISBN is already in your store.');
+        AppToast.error(
+          context,
+          'A book with this ISBN is already in your store.',
+        );
         return;
       }
       if (!result.found) {
@@ -361,7 +364,10 @@ class _AddBookFormState extends State<AddBookForm> {
       }
 
       _fillFrom(result);
-      AppToast.success(context, 'Filled in from the ISBN. Please check the details.');
+      AppToast.success(
+        context,
+        'Filled in from the ISBN. Please check the details.',
+      );
     } on ApiFailure catch (failure) {
       if (mounted) AppToast.error(context, failure.message);
     } finally {

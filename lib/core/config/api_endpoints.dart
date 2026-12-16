@@ -28,6 +28,16 @@ abstract final class ApiEndpoints {
   static const String books = '/books';
   static String book(String id) => '/books/$id';
 
+  /// A member's Delete on a My Store book: asks the publisher (plan §17.5).
+  static String bookDeleteRequest(String id) => '/books/$id/delete-request';
+
+  /// The publisher's inbox of those requests.
+  static const String bookDeleteRequests = '/book-delete-requests';
+  static String bookDeleteRequestApprove(String id) =>
+      '/book-delete-requests/$id/approve';
+  static String bookDeleteRequestCancel(String id) =>
+      '/book-delete-requests/$id/cancel';
+
   /// Public book data for an ISBN, and whether the store already has it.
   static String bookIsbn(String isbn) => '/books/isbn/$isbn';
 
@@ -80,6 +90,21 @@ abstract final class ApiEndpoints {
   /// PUT (multipart `qr`) sets the payment QR customers scan at checkout;
   /// DELETE removes it.
   static const String profilePaymentQr = '/profile/payment-qr';
+
+  // ---------------------------------------------------------------------------
+  // Team — app-api/src/workers/workers.controller.ts (publisher only)
+  // The publisher's free team members: list, add, suspend, log out, remove.
+  // ---------------------------------------------------------------------------
+  static const String workers = '/workers';
+  static const String catalogueChanges = '/catalogue/changes';
+  static String worker(String id) => '/workers/$id';
+  static String workerSuspend(String id) => '/workers/$id/suspend';
+  static String workerActivate(String id) => '/workers/$id/activate';
+  static String workerRestore(String id) => '/workers/$id/restore';
+  static String workerResetPassword(String id) => '/workers/$id/reset-password';
+
+  /// The publisher's "Log out" button: ends the member's session.
+  static String workerSignOut(String id) => '/workers/$id/sign-out';
 
   // ---------------------------------------------------------------------------
   // Dashboard — app-api/src/dashboard/dashboard.controller.ts

@@ -9,6 +9,13 @@ import 'package:bookslane_app/features/books/domain/entities/book_form_options.d
 /// Coercion helpers mirror [ProductModel]'s, even though app-api's own books
 /// endpoint sends proper JSON types throughout — keeping the same defensive
 /// shape means one less thing to relearn when reading either model.
+/// `{ id, name }` of a person, or null (books from before the history existed).
+String? _personName(Object? person) {
+  if (person is! Map) return null;
+  final name = person['name'];
+  return name is String && name.trim().isNotEmpty ? name.trim() : null;
+}
+
 class BookModel {
   const BookModel({
     required this.id,
@@ -30,6 +37,8 @@ class BookModel {
     required this.isActive,
     required this.createdAt,
     this.imageUrl,
+    this.createdByName,
+    this.updatedByName,
   });
 
   final int id;
@@ -61,6 +70,10 @@ class BookModel {
   final DateTime createdAt;
   final String? imageUrl;
 
+  /// Who added / last edited it (`created_by` / `updated_by`), by name.
+  final String? createdByName;
+  final String? updatedByName;
+
   factory BookModel.fromJson(Map<String, dynamic> json) {
     return BookModel(
       id: asInt(json['id']),
@@ -87,6 +100,8 @@ class BookModel {
               (json['image_url'] as String).isNotEmpty
           ? json['image_url'] as String
           : null,
+      createdByName: _personName(json['created_by']),
+      updatedByName: _personName(json['updated_by']),
     );
   }
 
@@ -103,6 +118,8 @@ class BookModel {
     isActive: isActive,
     addedOn: createdAt,
     imageUrl: imageUrl,
+    addedBy: createdByName,
+    lastEditedBy: updatedByName,
   );
 
   /// Null unless the API sent both a usable id and a name — a book holding a

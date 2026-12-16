@@ -143,8 +143,7 @@ class _CustomerDetailsPageState extends State<CustomerDetailsPage> {
           // Runs on Done. Throwing keeps the user on the QR screen.
           onDone: checkout.placeOrder,
           // The owner's own QR, set on their Profile.
-          loadQrUrl: () async =>
-              (await profiles.fetchProfile()).paymentQrUrl,
+          loadQrUrl: () async => (await profiles.fetchProfile()).paymentQrUrl,
         ),
       ),
     );

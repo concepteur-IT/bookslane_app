@@ -9,6 +9,9 @@ import 'package:bookslane_app/features/orders/presentation/providers/orders_list
 import 'package:bookslane_app/features/orders/presentation/widgets/order_card.dart';
 import 'package:bookslane_app/features/orders/presentation/widgets/order_details_dialog.dart';
 import 'package:bookslane_app/features/orders/presentation/widgets/order_filter_panel.dart';
+import 'package:bookslane_app/features/team/presentation/providers/seller_filter_controller.dart';
+import 'package:bookslane_app/features/team/presentation/widgets/seller_filter_bar.dart';
+import 'package:bookslane_app/features/books/presentation/pages/isbn_scanner_page.dart';
 
 /// The Orders tab: the signed-in account's orders, newest first, with search
 /// (order number or book title), filters (status, date, total, discount),
@@ -21,8 +24,15 @@ class OrdersPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<OrdersListProvider>(
-      create: (_) =>
-          OrdersListProvider(context.read<OrdersRepository>())..load(),
+      create: (_) {
+        // Starts on whoever Home is showing, so the two tabs agree.
+        // The first load starts here, not in a child's initState: notifying
+        // listeners while the tree is being built is an error.
+        return OrdersListProvider(
+          context.read<OrdersRepository>(),
+          initialSellerId: context.read<SellerFilterController>().selected,
+        )..load();
+      },
       child: const _OrdersView(),
     );
   }
@@ -38,6 +48,28 @@ class _OrdersView extends StatefulWidget {
 class _OrdersViewState extends State<_OrdersView> {
   /// The filter and sort overlays drop down from under this row.
   final GlobalKey _toolbarKey = GlobalKey();
+
+  late final SellerFilterController _seller;
+
+  @override
+  void initState() {
+    super.initState();
+    _seller = context.read<SellerFilterController>();
+    _seller.addListener(_onSellerChanged);
+    // Opened before Home loaded? Learn who is on the team.
+    _seller.ensureOptions();
+  }
+
+  void _onSellerChanged() {
+    if (!mounted) return;
+    context.read<OrdersListProvider>().setSeller(_seller.selected);
+  }
+
+  @override
+  void dispose() {
+    _seller.removeListener(_onSellerChanged);
+    super.dispose();
+  }
 
   Future<void> _openFilters() async {
     final provider = context.read<OrdersListProvider>();
@@ -85,12 +117,18 @@ class _OrdersViewState extends State<_OrdersView> {
           child: ListToolbar(
             key: _toolbarKey,
             searchHint: 'Order, book title or ISBN',
+            scanner: IsbnScannerPage.open,
             filterCount: provider.filters.activeCount,
             isSorted: provider.sort != OrderSort.initial,
             onSearchChanged: provider.setSearch,
             onFilterPressed: _openFilters,
             onSortPressed: _openSort,
           ),
+        ),
+        // The publisher's member filter (nothing for a team member).
+        const Padding(
+          padding: EdgeInsets.only(top: AppSpacing.xs),
+          child: SellerFilterBar(),
         ),
         Expanded(child: _Body(provider: provider)),
       ],

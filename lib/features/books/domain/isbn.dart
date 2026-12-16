@@ -3,7 +3,8 @@
 // ISBN-13, with hyphens or with spaces is one book.
 
 /// Spaces and hyphens removed, a trailing `x` upper-cased.
-String cleanIsbn(String raw) => raw.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
+String cleanIsbn(String raw) =>
+    raw.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
 
 int _check13(String first12) {
   var sum = 0;

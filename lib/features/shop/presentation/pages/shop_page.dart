@@ -10,6 +10,7 @@ import 'package:bookslane_app/features/shop/domain/repositories/shop_repository.
 import 'package:bookslane_app/features/shop/presentation/providers/shop_provider.dart';
 import 'package:bookslane_app/features/shop/presentation/widgets/shop_book_details_dialog.dart';
 import 'package:bookslane_app/features/shop/presentation/widgets/shop_book_tile.dart';
+import 'package:bookslane_app/features/books/presentation/pages/isbn_scanner_page.dart';
 
 /// The Shop tab: the account's two shelves — My Publishings and My Store — as
 /// one list of books (or a grid of covers). Each card says which shelf it came
@@ -114,6 +115,7 @@ class _ShopViewState extends State<_ShopView> {
             // the search box and the last button rather than the screen edge.
             key: _toolbarKey,
             searchHint: 'Title, author, code or ISBN',
+            scanner: IsbnScannerPage.open,
             filterCount: provider.filters.activeCount(
               ShopProvider.filterSpec.initial,
             ),

@@ -16,6 +16,7 @@ import 'package:bookslane_app/features/products/domain/repositories/products_rep
 import 'package:bookslane_app/features/products/presentation/providers/products_provider.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_card.dart';
 import 'package:bookslane_app/features/products/presentation/widgets/product_details_dialog.dart';
+import 'package:bookslane_app/features/books/presentation/pages/isbn_scanner_page.dart';
 
 /// My Publishings — the signed-in publisher's catalogue from `/v1/products`.
 ///
@@ -213,6 +214,7 @@ class _PublishingsToolbarState extends State<_PublishingsToolbar> {
     return ListToolbar(
       key: _anchor,
       searchHint: 'Name, author, code or ISBN',
+      scanner: IsbnScannerPage.open,
       filterCount: provider.filters.activeCount(
         ProductsProvider.filterSpec.initial,
       ),

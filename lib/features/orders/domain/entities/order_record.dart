@@ -43,6 +43,19 @@ class OrderCustomer {
   final String address;
 }
 
+/// Who sold an order, as stamped by the server from the signed-in session.
+class OrderSeller {
+  const OrderSeller({required this.id, required this.name, required this.role});
+
+  final String id;
+  final String name;
+
+  /// `publisher` or `worker`.
+  final String role;
+
+  bool get isMember => role == 'worker';
+}
+
 /// An order in the listing: the header, the money, and every line.
 class OrderRecord {
   const OrderRecord({
@@ -57,6 +70,8 @@ class OrderRecord {
     required this.items,
     this.paymentMethod,
     this.customer,
+    this.seller,
+    this.placedFromDevice,
   });
 
   final String id;
@@ -78,6 +93,12 @@ class OrderRecord {
 
   /// Null for an order placed before customers were captured.
   final OrderCustomer? customer;
+
+  /// Who sold it. Null for an order from before sellers were recorded.
+  final OrderSeller? seller;
+
+  /// The phone it was sold on ("Pixel 7"). Only the publisher is told.
+  final String? placedFromDevice;
 
   bool get hasDiscount => discountAmount > 0;
 
@@ -139,7 +160,13 @@ class OrderFilters {
     this.dateRange,
     this.totalRange,
     this.hasDiscount,
+    this.sellerId,
   });
+
+  /// Whose sales: `me`, or a team member's id. Null = the whole shop (or, for a
+  /// team member, always just their own — the server pins them). Not counted in
+  /// [activeCount]: it has its own bar, shared with the dashboard.
+  final String? sellerId;
 
   /// Status values (`placed`, …); empty = any.
   final Set<String> statuses;
@@ -172,11 +199,14 @@ class OrderFilters {
     bool clearTotalRange = false,
     bool? hasDiscount,
     bool clearHasDiscount = false,
+    String? sellerId,
+    bool clearSellerId = false,
   }) => OrderFilters(
     statuses: statuses ?? this.statuses,
     dateRange: clearDateRange ? null : dateRange ?? this.dateRange,
     totalRange: clearTotalRange ? null : totalRange ?? this.totalRange,
     hasDiscount: clearHasDiscount ? null : hasDiscount ?? this.hasDiscount,
+    sellerId: clearSellerId ? null : sellerId ?? this.sellerId,
   );
 
   /// The query params the list and `/filters` endpoints share. Anything not
@@ -204,6 +234,7 @@ class OrderFilters {
       'max_total': totalRange!.max.ceil(),
     },
     if (hasDiscount != null) 'has_discount': hasDiscount! ? 1 : 0,
+    if (sellerId != null && sellerId!.isNotEmpty) 'seller_id': sellerId,
   };
 }
 

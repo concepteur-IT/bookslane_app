@@ -52,7 +52,9 @@ class BooksRemoteDataSource {
 
   /// Public book data for an ISBN — `GET /v1/books/isbn/:isbn`.
   Future<IsbnLookup> lookupIsbn(String isbn) async {
-    final response = await apiClient.dio.get<dynamic>(ApiEndpoints.bookIsbn(isbn));
+    final response = await apiClient.dio.get<dynamic>(
+      ApiEndpoints.bookIsbn(isbn),
+    );
     return IsbnLookup.fromJson(_asJsonObject(response.data));
   }
 

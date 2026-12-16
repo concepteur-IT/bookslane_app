@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import 'package:bookslane_app/core/filters/catalog_filters.dart';
 import 'package:bookslane_app/core/network/api_failure.dart';
 import 'package:bookslane_app/core/theme/theme.dart';
+import 'package:bookslane_app/features/auth/presentation/providers/auth_provider.dart';
 import 'package:bookslane_app/features/books/domain/entities/book.dart';
+import 'package:bookslane_app/features/books/domain/entities/delete_request.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_detail.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_draft.dart';
 import 'package:bookslane_app/features/books/domain/entities/book_form_options.dart';
@@ -13,6 +15,8 @@ import 'package:bookslane_app/features/books/domain/entities/isbn_lookup.dart';
 import 'package:bookslane_app/features/books/domain/repositories/books_repository.dart';
 import 'package:bookslane_app/features/books/presentation/pages/book_list_page.dart';
 import 'package:bookslane_app/features/books/presentation/widgets/book_card.dart';
+
+import 'delete_requests_support.dart';
 
 /// A shelf of books held in memory, so deleting one really takes it off the
 /// list the page reloads.
@@ -167,5 +171,109 @@ void main() {
 
     expect(find.text('Book not found.'), findsOneWidget);
     expect(find.byType(BookCard), findsNWidgets(2));
+  });
+
+  group('a team member', () {
+    late FakeDeleteRequests requests;
+
+    Future<void> pumpAsMember(WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(500, 1400));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      shelf = _Shelf();
+      // What the server does: the asked-for book leaves the shelf at once.
+      requests = FakeDeleteRequests()
+        ..onAsk = (id) => shelf.books.removeWhere((b) => b.id == id);
+      final auth = AuthProvider(AuthAs(member: true));
+      await auth.bootstrap();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: auth),
+            Provider<BooksRepository>.value(value: shelf),
+            Provider<DeleteRequestsRepository>.value(value: requests),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const BookListPage(source: BookSource.store),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('still sees the bin, and it asks the owner instead', (
+      tester,
+    ) async {
+      await pumpAsMember(tester);
+      expect(find.byTooltip('Delete'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Delete').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Ask the owner to delete?'), findsOneWidget);
+      expect(
+        find.textContaining('hidden now and sent to the shop owner'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('deleted for good'), findsNothing);
+      expect(requests.asked, isEmpty); // nothing happens until it is confirmed
+    });
+
+    testWidgets(
+      'confirming sends the request, never a delete, and the book leaves the list',
+      (tester) async {
+        await pumpAsMember(tester);
+        await tester.tap(find.byTooltip('Delete').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm-delete')));
+        await tester.pumpAndSettle();
+
+        expect(requests.asked, ['1']);
+        expect(
+          shelf.deleted,
+          isEmpty,
+          reason: 'a member can never delete outright',
+        );
+        expect(find.byType(BookCard), findsOneWidget);
+        expect(find.text('Malgudi Nights'), findsNothing);
+        expect(
+          find.textContaining('sent to the shop owner to confirm'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('Cancel sends nothing and keeps the book', (tester) async {
+      await pumpAsMember(tester);
+      await tester.tap(find.byTooltip('Delete').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(requests.asked, isEmpty);
+      expect(find.byType(BookCard), findsNWidgets(2));
+    });
+
+    testWidgets('a refusal shows the reason and keeps the list', (
+      tester,
+    ) async {
+      await pumpAsMember(tester);
+      requests.failNext = const ApiFailure('Book not found.');
+      await tester.tap(find.byTooltip('Delete').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-delete')));
+      await tester.pumpAndSettle();
+      expect(find.text('Book not found.'), findsOneWidget);
+      expect(find.byType(BookCard), findsNWidgets(2));
+    });
+  });
+
+  testWidgets('the owner still deletes outright, with no request', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    await tester.tap(find.byTooltip('Delete').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete this book?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirm-delete')));
+    await tester.pumpAndSettle();
+    expect(shelf.deleted, ['1']);
   });
 }

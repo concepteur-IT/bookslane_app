@@ -76,7 +76,10 @@ class LoginPage extends StatelessWidget {
                             child: _FormSheet(
                               notice: context.select<AuthProvider, String?>(
                                 (auth) => auth.sessionEnded
-                                    ? sessionEndMessage(auth.sessionEndCode)
+                                    ? sessionEndMessage(
+                                        auth.sessionEndCode,
+                                        isMember: auth.sessionEndWasMember,
+                                      )
                                     : null,
                               ),
                               child: LoginForm(
