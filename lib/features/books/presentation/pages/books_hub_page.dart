@@ -55,18 +55,24 @@ class BooksHubPage extends StatelessWidget {
         // Publisher only: books a team member asked to delete, waiting for a
         // decision.
         if (!isTeamMember(context)) ...[
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           const _DeleteRequestsButton(),
         ],
 
         // Publisher only: who added or edited what. A team member sees
         // "Last edited by" on each book instead.
         if (!isTeamMember(context)) ...[
-          const SizedBox(height: AppSpacing.sm),
-          OutlinedButton.icon(
+          const SizedBox(height: AppSpacing.md),
+          _HubCard(
             key: const Key('open-activity'),
-            icon: const Icon(Icons.history_rounded),
-            label: const Text('Activity — who edited books'),
+            icon: const Icon(
+              Icons.history_rounded,
+              size: AppSizes.iconLg,
+              color: AppColors.inverseText,
+            ),
+            title: 'Team Activities',
+            subtitle: 'Changes made on book information',
+            red: true,
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 // The Activity page reuses the dashboard's list of team
@@ -94,18 +100,23 @@ class _DeleteRequestsButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final badge = _maybeBadge(context);
     final count = badge?.count ?? 0;
-    return OutlinedButton.icon(
+    return _HubCard(
       key: const Key('open-delete-requests'),
       icon: Badge(
         isLabelVisible: count > 0,
+        // White on the red card, so the count stays readable.
+        backgroundColor: Colors.white,
+        textColor: AppPalette.red500,
         label: Text('$count'),
-        child: const Icon(Icons.delete_sweep_outlined),
+        child: const Icon(
+          Icons.delete_sweep_outlined,
+          size: AppSizes.iconLg,
+          color: AppColors.inverseText,
+        ),
       ),
-      label: Text(
-        count > 0
-            ? 'Delete requests — $count waiting'
-            : 'Delete requests from your team',
-      ),
+      title: count > 0 ? 'Delete Requests — $count waiting' : 'Delete Requests',
+      subtitle: 'Book delete requests',
+      red: true,
       onPressed: () => openDeleteRequests(context),
     );
   }
@@ -119,7 +130,7 @@ class _DeleteRequestsButton extends StatelessWidget {
   }
 }
 
-/// One of the two large buttons.
+/// One of the two shelf cards.
 class _SourceButton extends StatelessWidget {
   const _SourceButton({
     required this.source,
@@ -133,6 +144,38 @@ class _SourceButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _HubCard(
+      icon: Icon(icon, size: AppSizes.iconLg, color: AppColors.inverseText),
+      title: source.label,
+      subtitle: source.description,
+      onPressed: onPressed,
+    );
+  }
+}
+
+/// The card the hub is made of: icon tile, title, one line of subtext and an
+/// arrow. My Store and My Publishings are purple; Delete Requests and Team
+/// Activities use the same card in red with white text.
+class _HubCard extends StatelessWidget {
+  const _HubCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onPressed,
+    this.red = false,
+  });
+
+  final Widget icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onPressed;
+
+  /// Red background with white text, for the publisher's team actions.
+  final bool red;
+
+  @override
+  Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -140,7 +183,8 @@ class _SourceButton extends StatelessWidget {
         onTap: onPressed,
         child: Ink(
           decoration: BoxDecoration(
-            gradient: AppGradients.brandHeader,
+            color: red ? AppPalette.red500 : null,
+            gradient: red ? null : AppGradients.brandHeader,
             borderRadius: AppRadius.xlAll,
             boxShadow: AppShadows.card,
           ),
@@ -154,11 +198,7 @@ class _SourceButton extends StatelessWidget {
                   color: AppColors.inverseText.withValues(alpha: 0.15),
                   borderRadius: AppRadius.mdAll,
                 ),
-                child: Icon(
-                  icon,
-                  size: AppSizes.iconLg,
-                  color: AppColors.inverseText,
-                ),
+                child: Center(child: icon),
               ),
 
               const SizedBox(width: AppSpacing.md),
@@ -168,16 +208,18 @@ class _SourceButton extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      source.label,
+                      title,
                       style: AppTypography.headlineMedium.copyWith(
-                        color: AppColors.brandHeaderText,
+                        color: red ? Colors.white : AppColors.brandHeaderText,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxs),
                     Text(
-                      source.description,
+                      subtitle,
                       style: AppTypography.bodyMedium.copyWith(
-                        color: AppColors.brandHeaderSubtitleText,
+                        color: red
+                            ? Colors.white
+                            : AppColors.brandHeaderSubtitleText,
                       ),
                     ),
                   ],

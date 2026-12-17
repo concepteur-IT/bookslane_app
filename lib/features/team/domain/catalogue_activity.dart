@@ -6,6 +6,7 @@ class CatalogueChange {
     required this.source,
     required this.title,
     required this.action,
+    this.author,
     required this.fields,
     required this.actorName,
     required this.actorRole,
@@ -19,6 +20,9 @@ class CatalogueChange {
   /// `store` (My Store) or `publishing` (My Publishings).
   final String source;
   final String title;
+
+  /// The book's author when it was changed; null for older rows.
+  final String? author;
 
   /// `created`, `updated`, `quantity` or `deleted`.
   final String action;

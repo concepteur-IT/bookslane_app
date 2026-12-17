@@ -8,6 +8,15 @@ DateTime toIst(DateTime instant) =>
 /// `14 Mar 2027`, as the date falls in IST.
 String istDay(DateTime instant) => formatDay(toIst(instant));
 
+/// `3:30:45 pm`, the exact time in IST, seconds included.
+String istClock(DateTime instant) {
+  final d = toIst(instant);
+  final hour12 = d.hour % 12 == 0 ? 12 : d.hour % 12;
+  final minute = d.minute.toString().padLeft(2, '0');
+  final second = d.second.toString().padLeft(2, '0');
+  return '$hour12:$minute:$second ${d.hour < 12 ? 'am' : 'pm'}';
+}
+
 String _clock(DateTime ist) {
   final h = ist.hour.toString().padLeft(2, '0');
   final m = ist.minute.toString().padLeft(2, '0');

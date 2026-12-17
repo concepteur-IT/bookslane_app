@@ -99,18 +99,9 @@ class DeleteRequestsPage extends StatelessWidget {
                 style: AppTypography.bodySmall,
               ),
               const SizedBox(height: AppSpacing.sm),
-              for (final r in waiting) _RequestCard(request: r),
             ],
-            if (decided.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Decided',
-                key: const Key('requests-decided-heading'),
-                style: AppTypography.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              for (final r in decided) _RequestCard(request: r),
-            ],
+            // One table: the ones waiting first, then the decided ones.
+            _RequestsTable(requests: [...waiting, ...decided]),
           ],
         ),
       );
@@ -156,8 +147,74 @@ class _Problem extends StatelessWidget {
   }
 }
 
-class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.request});
+/// The requests as a table: Book (title and author), Member, Status.
+class _RequestsTable extends StatelessWidget {
+  const _RequestsTable({required this.requests});
+
+  final List<DeleteRequest> requests;
+
+  static const int bookFlex = 5;
+  static const int memberFlex = 3;
+  static const int statusFlex = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('requests-table'),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceBackground,
+        borderRadius: AppRadius.lgAll,
+        boxShadow: AppShadows.card,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _HeaderRow(),
+          for (final r in requests) _RequestRow(request: r),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderRow extends StatelessWidget {
+  const _HeaderRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTypography.buttonSmall.copyWith(
+      color: AppColors.inverseText,
+    );
+    return Container(
+      key: const Key('requests-header'),
+      color: AppColors.ctaBackground,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: _RequestsTable.bookFlex,
+            child: Text('Book', style: style),
+          ),
+          Expanded(
+            flex: _RequestsTable.memberFlex,
+            child: Text('Member', style: style),
+          ),
+          Expanded(
+            flex: _RequestsTable.statusFlex,
+            child: Text('Status', style: style),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RequestRow extends StatelessWidget {
+  const _RequestRow({required this.request});
 
   final DeleteRequest request;
 
@@ -169,41 +226,66 @@ class _RequestCard extends StatelessWidget {
     );
     final r = request;
     final who = r.requestedByName.isEmpty ? 'A team member' : r.requestedByName;
-    final copies = r.quantity == 1
-        ? '1 copy left'
-        : '${r.quantity} copies left';
-    final details = [
-      if (r.author != null) r.author!,
-      if (r.isbn != null) 'ISBN ${r.isbn}',
-      copies,
-    ].join(' · ');
-
+    final author = r.author;
     return Container(
       key: Key('request-${r.id}'),
-      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.surfaceBackground,
-        borderRadius: AppRadius.lgAll,
-        boxShadow: AppShadows.card,
+        border: Border(top: BorderSide(color: AppColors.dividerColor)),
       ),
+      padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '$who wants to delete "${r.title}"',
-            style: AppTypography.titleMedium,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: _RequestsTable.bookFlex,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.title,
+                        style: AppTypography.titleMedium.copyWith(
+                          color: Colors.black,
+                        ),
+                      ),
+                      if (author != null && author.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        Text(author, style: AppTypography.bodySmall),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: _RequestsTable.memberFlex,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.xs),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(who, style: AppTypography.bodyMedium),
+                      // Exactly when they asked.
+                      Text(
+                        '${istDay(r.requestedAt)}\n${istClock(r.requestedAt)}',
+                        key: Key('request-asked-${r.id}'),
+                        style: AppTypography.caption,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: _RequestsTable.statusFlex,
+                child: _StatusCell(request: r),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(details, style: AppTypography.bodySmall),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            'Asked ${istSince(r.requestedAt)}'
-            '${r.requestedDeviceName == null ? '' : ' on ${r.requestedDeviceName}'}',
-            style: AppTypography.bodySmall,
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          if (r.isPending)
+          if (r.isPending) ...[
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
                 Expanded(
@@ -225,29 +307,11 @@ class _RequestCard extends StatelessWidget {
                   ),
                 ),
               ],
-            )
-          else
-            Text(
-              r.status == DeleteRequestStatus.approved
-                  ? 'Deleted${_by(r)}'
-                  : 'Cancelled${_by(r)} — the book is back',
-              key: Key('request-outcome-${r.id}'),
-              style: AppTypography.bodyMedium.copyWith(
-                color: r.status == DeleteRequestStatus.approved
-                    ? AppColors.errorText
-                    : AppColors.successText,
-              ),
             ),
+          ],
         ],
       ),
     );
-  }
-
-  static String _by(DeleteRequest r) {
-    final name = r.decidedByName;
-    final at = r.decidedAt;
-    return '${name == null ? '' : ' by $name'}'
-        '${at == null ? '' : ' on ${istDay(at)}'}';
   }
 
   Future<void> _approve(
@@ -318,5 +382,64 @@ class _RequestCard extends StatelessWidget {
     failure == null
         ? AppToast.success(context, '"${request.title}" is back on the shelf.')
         : AppToast.error(context, failure);
+  }
+}
+
+/// "Pending", "Approved" or "Cancelled", with who decided and when beneath it.
+class _StatusCell extends StatelessWidget {
+  const _StatusCell({required this.request});
+
+  final DeleteRequest request;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = request;
+    final (label, fg, bg) = switch (r.status) {
+      DeleteRequestStatus.pending => (
+        'Pending',
+        AppColors.warningText,
+        AppColors.warningBackground,
+      ),
+      DeleteRequestStatus.approved => (
+        'Approved',
+        AppColors.errorText,
+        AppColors.errorBackground,
+      ),
+      DeleteRequestStatus.cancelled => (
+        'Cancelled',
+        AppColors.successText,
+        AppColors.successBackground,
+      ),
+    };
+    final name = r.decidedByName;
+    final at = r.decidedAt;
+    final by = r.isPending || name == null ? null : 'by $name';
+    final when = r.isPending || at == null
+        ? null
+        : '${istDay(at)}\n${istClock(at)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          key: Key('request-outcome-${r.id}'),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.xs,
+            vertical: AppSpacing.xxs,
+          ),
+          decoration: BoxDecoration(color: bg, borderRadius: AppRadius.mdAll),
+          child: Text(label, style: AppTypography.caption.copyWith(color: fg)),
+        ),
+        if (by != null) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          Text(by, style: AppTypography.bodySmall),
+        ],
+        if (when != null)
+          Text(
+            when,
+            key: Key('request-decided-${r.id}'),
+            style: AppTypography.caption,
+          ),
+      ],
+    );
   }
 }

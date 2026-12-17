@@ -558,7 +558,8 @@ void main() {
       'actor': {'id': '11', 'name': 'Asha', 'role': 'worker'},
       'device': {'id': 'd1', 'name': 'Pixel 7'},
       'outcome': outcome,
-      'created_at': '2026-09-01T10:00:00.000Z',
+      'author': 'F. Scott',
+      'created_at': '2026-09-01T10:00:07.000Z',
     };
 
     test('changes become readable lines', () {
@@ -613,23 +614,141 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Asha edited “Gone Book”'),
-          findsNWidgets(2),
-        );
-        expect(find.text('Price: 250 → 299'), findsNWidgets(2));
+        // A table: Activity, By, Status, Date.
+        expect(find.byKey(const Key('activity-table')), findsOneWidget);
+        final header = find.byKey(const Key('activity-header'));
+        for (final column in const ['Activity', 'By', 'Status', 'Date']) {
+          expect(
+            find.descendant(of: header, matching: find.text(column)),
+            findsOneWidget,
+            reason: column,
+          );
+        }
+        expect(find.text('Book edited'), findsNWidgets(2));
+        expect(find.text('Gone Book'), findsNWidgets(2));
+        expect(find.text('Asha'), findsNWidgets(2));
+        // The book's author stays; the field lines and the shelf are gone.
+        expect(find.text('F. Scott'), findsNWidgets(2));
+        expect(find.text('Price: 250 → 299'), findsNothing);
+        expect(find.text('My Store'), findsNothing);
+        final title = tester.widget<Text>(find.text('Gone Book').first);
+        expect(title.style!.color, Colors.black);
+        expect(find.text('Done'), findsOneWidget);
         expect(find.text('Failed'), findsOneWidget);
+        // 10:00:07 UTC is 3:30:07 pm in the shop's time, seconds included.
+        expect(find.text('1 Sep 2026'), findsNWidgets(2));
+        expect(find.text('3:30:07 pm'), findsNWidgets(2));
+        // The dropdown sits in the top-right of the bar.
+        final filter = find.byKey(const Key('activity-filter'));
+        expect(tester.getTopRight(filter).dx, greaterThan(700));
+        expect(tester.getTopRight(filter).dy, lessThan(80));
         // Filtering by one person asks the server for that person.
-        await tester.tap(
-          find.descendant(
-            of: find.byKey(const Key('activity-filter')),
-            matching: find.text('Asha'),
-          ),
-        );
+        await tester.tap(filter);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Asha').last);
         await tester.pumpAndSettle();
         expect(repo.asked.last, '11');
       },
     );
+
+    testWidgets(
+      'the newest change is on top, and the page has the app margins',
+      (tester) async {
+        tester.view.physicalSize = const Size(900, 2400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repo = _FakeActivity([
+          parseCatalogueChange({
+            ...row(),
+            'id': 'old',
+            'created_at': '2026-08-01T10:00:00.000Z',
+          }),
+          parseCatalogueChange({
+            ...row(),
+            'id': 'new',
+            'action': 'quantity',
+            'created_at': '2026-09-05T10:00:00.000Z',
+          }),
+        ]);
+        final c = SellerFilterController(
+          _FakeDashboard(
+            const DashboardSummary(
+              name: '',
+              greeting: '',
+              ordersToday: 0,
+              revenueToday: 0,
+              totalProducts: 0,
+            ),
+          ),
+          enabled: true,
+        )..updateFrom(_rows());
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              Provider<CatalogueActivityRepository>.value(value: repo),
+              ChangeNotifierProvider<SellerFilterController>.value(value: c),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const ActivityPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(find.byKey(const Key('change-new'))).dy,
+          lessThan(tester.getTopLeft(find.byKey(const Key('change-old'))).dy),
+        );
+        expect(find.text('Quantity edited'), findsOneWidget);
+        // Same side margins as the Books screen.
+        expect(
+          tester.getTopLeft(find.byKey(const Key('activity-table'))).dx,
+          AppSpacing.page,
+        );
+      },
+    );
+
+    testWidgets('a phone-width screen fits long names without overflow', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repo = _FakeActivity([
+        parseCatalogueChange({
+          ...row(),
+          'title': 'The Extraordinarily Long Title of a Very Old Book',
+          'actor': {'id': '11', 'name': 'Bhaskaracharya', 'role': 'worker'},
+          'outcome': 'pending',
+        }),
+      ]);
+      final c = SellerFilterController(
+        _FakeDashboard(
+          const DashboardSummary(
+            name: '',
+            greeting: '',
+            ordersToday: 0,
+            revenueToday: 0,
+            totalProducts: 0,
+          ),
+        ),
+        enabled: true,
+      )..updateFrom(_rows());
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<CatalogueActivityRepository>.value(value: repo),
+            ChangeNotifierProvider<SellerFilterController>.value(value: c),
+          ],
+          child: MaterialApp(theme: AppTheme.light, home: const ActivityPage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Pending'), findsOneWidget);
+    });
 
     testWidgets('an empty history says so', (tester) async {
       await tester.pumpWidget(

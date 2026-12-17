@@ -60,6 +60,9 @@ CatalogueChange parseCatalogueChange(Map<String, dynamic> row) {
     source: jsonString(row['source']),
     title: jsonString(row['title']).trim(),
     action: jsonString(row['action']),
+    author: jsonString(row['author']).trim().isEmpty
+        ? null
+        : jsonString(row['author']).trim(),
     fields: changes is Map ? _fieldLines(changes) : const [],
     actorName: actor is Map ? jsonString(actor['name']).trim() : '',
     actorRole: actor is Map ? jsonString(actor['role']) : '',

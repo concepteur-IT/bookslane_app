@@ -202,15 +202,39 @@ void main() {
 
   group('the requests screen', () {
     testWidgets(
-      'shows who asked, for which book, from which phone, with both buttons',
+      'is a table of Book, Member and Status, with both buttons on a pending row',
       (tester) async {
         final repo = FakeDeleteRequests([request('1')]);
         await _page(tester, repo);
         expect(find.text('Waiting for you (1)'), findsOneWidget);
-        expect(find.text('Asha wants to delete "Dune"'), findsOneWidget);
-        expect(find.textContaining('F. Herbert'), findsOneWidget);
-        expect(find.textContaining('14 copies left'), findsOneWidget);
-        expect(find.textContaining('on Pixel 7'), findsOneWidget);
+        expect(find.byKey(const Key('requests-table')), findsOneWidget);
+        final header = find.byKey(const Key('requests-header'));
+        for (final column in const ['Book', 'Member', 'Status']) {
+          expect(
+            find.descendant(of: header, matching: find.text(column)),
+            findsOneWidget,
+            reason: column,
+          );
+        }
+        final row = find.byKey(const Key('request-1'));
+        for (final cell in const ['Dune', 'F. Herbert', 'Asha', 'Pending']) {
+          expect(
+            find.descendant(of: row, matching: find.text(cell)),
+            findsOneWidget,
+            reason: cell,
+          );
+        }
+        // Only the title and author describe the book; no copies, no phone.
+        expect(find.textContaining('copies left'), findsNothing);
+        expect(find.textContaining('Pixel 7'), findsNothing);
+        expect(find.textContaining('asked'), findsNothing);
+        final title = tester.widget<Text>(find.text('Dune'));
+        expect(title.style!.color, Colors.black);
+        // The exact time they asked, seconds included (03:30:45 UTC is 9:00:45 am IST).
+        final asked = tester.widget<Text>(
+          find.byKey(const Key('request-asked-1')),
+        );
+        expect(asked.data, '2 Jan 2027\n9:00:45 am');
         expect(find.byKey(const Key('request-approve-1')), findsOneWidget);
         expect(find.byKey(const Key('request-cancel-1')), findsOneWidget);
       },
@@ -237,7 +261,9 @@ void main() {
         expect(repo.calls, contains('approve:1'));
         expect(find.byKey(const Key('request-approve-1')), findsNothing);
         expect(find.byKey(const Key('request-outcome-1')), findsOneWidget);
-        expect(find.textContaining('Deleted by Ashim'), findsOneWidget);
+        expect(find.text('Approved'), findsOneWidget);
+        expect(find.textContaining('by Ashim'), findsOneWidget);
+        expect(find.text('Pending'), findsNothing);
       },
     );
 
@@ -251,7 +277,8 @@ void main() {
       await tester.tap(find.byKey(const Key('confirm-cancel')));
       await tester.pumpAndSettle();
       expect(repo.calls, contains('cancel:1'));
-      expect(find.textContaining('the book is back'), findsOneWidget);
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('Pending'), findsNothing);
       expect(find.byKey(const Key('request-approve-1')), findsNothing);
     });
 
@@ -281,8 +308,13 @@ void main() {
         ]),
       );
       expect(find.byKey(const Key('requests-none-waiting')), findsOneWidget);
-      expect(find.byKey(const Key('requests-decided-heading')), findsOneWidget);
-      expect(find.textContaining('Cancelled by Ashim'), findsOneWidget);
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.textContaining('by Ashim'), findsOneWidget);
+      // 3 Jan 2027 00:00:00 UTC is 5:30:00 am IST, shown to the second.
+      final decided = tester.widget<Text>(
+        find.byKey(const Key('request-decided-2')),
+      );
+      expect(decided.data, '3 Jan 2027\n5:30:00 am');
       expect(find.byType(FilledButton), findsNothing);
     });
 
@@ -335,7 +367,7 @@ void main() {
           request('3', title: 'Emma'),
         ]);
         await hub(tester, repo);
-        expect(find.text('Delete requests — 2 waiting'), findsOneWidget);
+        expect(find.text('Delete Requests — 2 waiting'), findsOneWidget);
         await tester.tap(find.byKey(const Key('open-delete-requests')));
         await tester.pumpAndSettle();
         expect(find.text('Waiting for you (2)'), findsOneWidget);
@@ -346,7 +378,7 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
         expect(
-          find.text('Delete requests — 1 waiting'),
+          find.text('Delete Requests — 1 waiting'),
           findsOneWidget,
           reason: 'the count follows the decision',
         );
@@ -355,7 +387,43 @@ void main() {
 
     testWidgets('with nothing waiting the button is plain', (tester) async {
       await hub(tester, FakeDeleteRequests());
-      expect(find.text('Delete requests from your team'), findsOneWidget);
+      expect(find.text('Delete Requests'), findsOneWidget);
+    });
+
+    testWidgets('Delete Requests and Team Activities are red cards with white '
+        'text, laid out like the shelf cards', (tester) async {
+      await hub(tester, FakeDeleteRequests());
+      final store = tester.getSize(
+        find
+            .ancestor(
+              of: find.text('My Store').first,
+              matching: find.byType(Ink),
+            )
+            .first,
+      );
+      for (final key in const ['open-delete-requests', 'open-activity']) {
+        final card = find.byKey(Key(key));
+        expect(card, findsOneWidget, reason: key);
+        final ink = tester.widget<Ink>(
+          find.descendant(of: card, matching: find.byType(Ink)),
+        );
+        final deco = ink.decoration! as BoxDecoration;
+        expect(deco.color, AppPalette.red500, reason: key);
+        expect(deco.gradient, isNull, reason: key);
+        expect(deco.borderRadius, AppRadius.xlAll, reason: key);
+        // Full width, the same as My Store's card.
+        expect(tester.getSize(card).width, store.width, reason: key);
+      }
+      for (final text in const [
+        'Delete Requests',
+        'Book delete requests',
+        'Team Activities',
+        'Changes made on book information',
+      ]) {
+        final style = tester.widget<Text>(find.text(text)).style!;
+        expect(style.color, Colors.white, reason: text);
+      }
+      expect(find.textContaining('who edited'), findsNothing);
     });
 
     testWidgets('a team member never sees the button', (tester) async {
