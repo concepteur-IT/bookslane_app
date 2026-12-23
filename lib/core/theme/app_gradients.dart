@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_palette.dart';
 
 /// Gradients cannot live in [ThemeData], so they are tokens of their own.
 abstract final class AppGradients {
@@ -12,6 +13,13 @@ abstract final class AppGradients {
       AppColors.brandHeaderGradientStart,
       AppColors.brandHeaderGradientEnd,
     ],
+  );
+
+  /// The red hub cards: Delete Requests and Team Activities.
+  static const LinearGradient alertCard = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: <Color>[AppPalette.red400, AppPalette.red700],
   );
 
   /// Fill of the primary call-to-action button.

@@ -408,8 +408,7 @@ void main() {
           find.descendant(of: card, matching: find.byType(Ink)),
         );
         final deco = ink.decoration! as BoxDecoration;
-        expect(deco.color, AppPalette.red500, reason: key);
-        expect(deco.gradient, isNull, reason: key);
+        expect(deco.gradient, AppGradients.alertCard, reason: key);
         expect(deco.borderRadius, AppRadius.xlAll, reason: key);
         // Full width, the same as My Store's card.
         expect(tester.getSize(card).width, store.width, reason: key);

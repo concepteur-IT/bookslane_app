@@ -122,11 +122,19 @@ class OrderDetailsDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              OutlinedButton.icon(
-                key: const Key('details-invoice'),
-                onPressed: () => showOrderInvoice(context, order),
-                icon: const Icon(Icons.receipt_long_rounded),
-                label: const Text('SHARE / PRINT INVOICE'),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const Key('details-invoice'),
+                  onPressed: () => showOrderInvoice(context, order),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.linkTextBrand,
+                    textStyle: AppTypography.caption.copyWith(fontWeight: FontWeight.w700),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.receipt_long_rounded, size: AppSizes.iconSm),
+                  label: const Text('SHARE / PRINT INVOICE'),
+                ),
               ),
               Align(
                 alignment: Alignment.centerRight,

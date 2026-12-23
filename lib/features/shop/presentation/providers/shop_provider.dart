@@ -18,7 +18,7 @@ enum ShopStatus { initial, loading, ready, error }
 class ShopProvider extends ChangeNotifier {
   ShopProvider(this._repository, {this.pageSize = 20});
 
-  /// What the Shop filter panel offers: status, price, stock, category and
+  /// What the Shop filter panel offers: shelf, status, price, stock, category and
   /// language — several categories and languages may be picked.
   ///
   /// It opens with **"In stock only" on** — the Shop is for ordering, and a
@@ -27,6 +27,7 @@ class ShopProvider extends ChangeNotifier {
   /// in the panel goes back to this, not to "no filter".
   static const FilterSpec filterSpec = FilterSpec(
     initial: CatalogFilters(inStockOnly: true),
+    source: true,
     status: true,
     price: true,
     languages: true,

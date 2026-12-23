@@ -40,12 +40,16 @@ typedef PriceRange = ({double min, double max});
 /// filters are on" is always measured against that screen's `initial`.
 class CatalogFilters {
   const CatalogFilters({
+    this.source,
     this.isActive,
     this.inStockOnly = false,
     this.categories = const {},
     this.languages = const {},
     this.priceRange,
   });
+
+  /// One shelf only — `store` or `publishing`; null = both. Shop only.
+  final String? source;
 
   /// Active (true) or Inactive (false) only; null = either.
   final bool? isActive;
@@ -60,6 +64,7 @@ class CatalogFilters {
   /// How many filter groups differ from [initial] — the badge on the filter
   /// button. A group counts once however many options it has selected.
   int activeCount(CatalogFilters initial) =>
+      (source != initial.source ? 1 : 0) +
       (isActive != initial.isActive ? 1 : 0) +
       (inStockOnly != initial.inStockOnly ? 1 : 0) +
       (categories.isNotEmpty ? 1 : 0) +
@@ -69,6 +74,8 @@ class CatalogFilters {
   bool isInitial(CatalogFilters initial) => activeCount(initial) == 0;
 
   CatalogFilters copyWith({
+    String? source,
+    bool clearSource = false,
     bool? isActive,
     bool clearIsActive = false,
     bool? inStockOnly,
@@ -77,6 +84,7 @@ class CatalogFilters {
     PriceRange? priceRange,
     bool clearPriceRange = false,
   }) => CatalogFilters(
+    source: clearSource ? null : source ?? this.source,
     isActive: clearIsActive ? null : isActive ?? this.isActive,
     inStockOnly: inStockOnly ?? this.inStockOnly,
     categories: categories ?? this.categories,
@@ -96,6 +104,7 @@ class CatalogFilters {
     bool includeLanguages = true,
     bool includePrice = true,
   }) => {
+    if (source != null) 'source': source,
     if (statusKey != null && isActive != null) statusKey: isActive! ? 1 : 0,
     if (inStockOnly) 'in_stock': 1,
     if (categories.isNotEmpty)
@@ -118,6 +127,8 @@ class CatalogFilters {
 class FilterFacets {
   const FilterFacets({
     required this.total,
+    this.storeCount,
+    this.publishingCount,
     this.categories = const [],
     this.languages = const [],
     this.price,
@@ -128,6 +139,10 @@ class FilterFacets {
 
   /// Results with every filter applied — the panel's "show N" button.
   final int total;
+
+  /// Results on each shelf; null on screens (or an older API) without them.
+  final int? storeCount;
+  final int? publishingCount;
 
   final List<FacetOption> categories;
   final List<FacetOption> languages;
@@ -171,9 +186,16 @@ class FilterFacets {
     final priceJson = json['price'];
     final stock = json['stock'];
     final status = json['status'];
+    final sources = json['sources'];
 
     return FilterFacets(
       total: asInt(json['total']),
+      storeCount: sources is Map<String, dynamic>
+          ? asInt(sources['store'])
+          : null,
+      publishingCount: sources is Map<String, dynamic>
+          ? asInt(sources['publishing'])
+          : null,
       categories: options(json['categories'], 'id', 'name'),
       languages: options(json['languages'], 'value', 'value'),
       price: priceJson is Map<String, dynamic>
@@ -195,6 +217,7 @@ class FilterFacets {
 class FilterSpec {
   const FilterSpec({
     this.initial = const CatalogFilters(),
+    this.source = false,
     this.status = false,
     this.price = false,
     this.languages = false,
@@ -204,6 +227,9 @@ class FilterSpec {
 
   /// What the screen opens with, and what Reset goes back to.
   final CatalogFilters initial;
+
+  /// Show the My Store / My Publishings choice.
+  final bool source;
 
   /// Show Active / Inactive.
   final bool status;

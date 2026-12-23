@@ -155,12 +155,17 @@ class OrderCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.sm),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
                   key: Key('order-invoice-${order.id}'),
                   onPressed: () => showOrderInvoice(context, order),
-                  icon: const Icon(Icons.receipt_long_rounded),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.linkTextBrand,
+                    textStyle: AppTypography.caption.copyWith(fontWeight: FontWeight.w700),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.receipt_long_rounded, size: AppSizes.iconSm),
                   label: const Text('SHARE / PRINT INVOICE'),
                 ),
               ),

@@ -117,6 +117,12 @@ class _DynamicFilterPanelState extends State<DynamicFilterPanel> {
   // Selection
   // ---------------------------------------------------------------------------
 
+  void _toggleSource(String source) => _change(
+    _draft.source == source
+        ? _draft.copyWith(clearSource: true)
+        : _draft.copyWith(source: source),
+  );
+
   void _toggleStatus(bool isActive) => _change(
     _draft.isActive == isActive
         ? _draft.copyWith(clearIsActive: true)
@@ -203,6 +209,7 @@ class _DynamicFilterPanelState extends State<DynamicFilterPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (_spec.source) ..._sourceSection(facets),
               if (_spec.price) ..._priceSection(facets),
               if (_spec.status) ..._statusSection(facets),
               ..._availabilitySection(facets),
@@ -254,6 +261,25 @@ class _DynamicFilterPanelState extends State<DynamicFilterPanel> {
         )
       else if (facets != null && !_loading)
         const _Note('No price range to choose from.'),
+    ];
+  }
+
+  List<Widget> _sourceSection(FilterFacets? facets) {
+    Widget chip(String name, String value, int? count) => ChoiceChipButton(
+      dense: true,
+      label: count == null ? name : '$name · $count',
+      isSelected: _draft.source == value,
+      onPressed: () => _toggleSource(value),
+    );
+
+    return [
+      const PanelHeading('Shelf'),
+      PanelChipWrap(
+        children: [
+          chip('My Store', 'store', facets?.storeCount),
+          chip('My Publishings', 'publishing', facets?.publishingCount),
+        ],
+      ),
     ];
   }
 

@@ -121,6 +121,8 @@ class FakeShopRepository implements ShopRepository {
       inStock: 480,
       active: 108,
       inactive: 4,
+      storeCount: 9,
+      publishingCount: 31,
     );
   }
 }
@@ -275,6 +277,40 @@ void main() {
     expect(filters.inStockOnly, isFalse, reason: 'not asked for');
     expect(repository.reads.last.page, 1);
     expect(find.text('2'), findsOneWidget); // category + language
+  });
+
+  testWidgets('one shelf can be picked, switched and un-picked', (tester) async {
+    final repository = FakeShopRepository();
+    await pumpShop(tester, repository);
+
+    Future<void> openPanel() async {
+      await tester.tap(find.byTooltip('Filter'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> apply() async {
+      await tester.tap(find.textContaining('SHOW'));
+      await tester.pumpAndSettle();
+    }
+
+    await openPanel();
+    await tester.tap(inPanel('My Store · 9'));
+    await tester.pumpAndSettle();
+    await apply();
+    expect(repository.reads.last.filters.source, 'store');
+    expect(find.text('1'), findsOneWidget); // the badge
+
+    await openPanel();
+    await tester.tap(inPanel('My Publishings · 31'));
+    await tester.pumpAndSettle();
+    await apply();
+    expect(repository.reads.last.filters.source, 'publishing');
+
+    await openPanel();
+    await tester.tap(inPanel('My Publishings · 31'));
+    await tester.pumpAndSettle();
+    await apply();
+    expect(repository.reads.last.filters.source, isNull);
   });
 
   testWidgets('search refetches from page one', (tester) async {

@@ -183,8 +183,7 @@ class _HubCard extends StatelessWidget {
         onTap: onPressed,
         child: Ink(
           decoration: BoxDecoration(
-            color: red ? AppPalette.red500 : null,
-            gradient: red ? null : AppGradients.brandHeader,
+            gradient: red ? AppGradients.alertCard : AppGradients.brandHeader,
             borderRadius: AppRadius.xlAll,
             boxShadow: AppShadows.card,
           ),
