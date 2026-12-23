@@ -4,6 +4,7 @@ import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/orders/domain/entities/order_record.dart';
 import 'package:bookslane_app/features/orders/presentation/order_format.dart';
+import 'package:bookslane_app/features/orders/presentation/order_invoice.dart';
 
 /// One order in the list: number and status, when it was placed, a preview of
 /// what was bought, and the money. Tap anywhere (or the eye) for every line.
@@ -152,6 +153,16 @@ class OrderCard extends StatelessWidget {
                     ],
                   ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: Key('order-invoice-${order.id}'),
+                  onPressed: () => showOrderInvoice(context, order),
+                  icon: const Icon(Icons.receipt_long_rounded),
+                  label: const Text('SHARE / PRINT INVOICE'),
+                ),
               ),
             ],
           ),

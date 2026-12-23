@@ -22,6 +22,8 @@ OrderLine _lineFromJson(Map<String, dynamic> json) => OrderLine(
   quantity: jsonInt(json['quantity']),
   lineTotal: jsonDouble(json['line_total']),
   isDeleted: json['book_deleted'] == true,
+  mrp: json['mrp'] == null ? null : jsonDouble(json['mrp']),
+  publisher: jsonString(json['publisher']).trim(),
   isStore: switch (json['source']) {
     'store' => true,
     'publishing' => false,

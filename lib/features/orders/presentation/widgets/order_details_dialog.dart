@@ -4,6 +4,7 @@ import 'package:bookslane_app/core/theme/theme.dart';
 import 'package:bookslane_app/core/widgets/widgets.dart';
 import 'package:bookslane_app/features/orders/domain/entities/order_record.dart';
 import 'package:bookslane_app/features/orders/presentation/order_format.dart';
+import 'package:bookslane_app/features/orders/presentation/order_invoice.dart';
 
 /// Every detail of one order: the header, each line with its price and
 /// quantity, and the money breakdown. The list row already carries all of it,
@@ -121,6 +122,12 @@ class OrderDetailsDialog extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
+              OutlinedButton.icon(
+                key: const Key('details-invoice'),
+                onPressed: () => showOrderInvoice(context, order),
+                icon: const Icon(Icons.receipt_long_rounded),
+                label: const Text('SHARE / PRINT INVOICE'),
+              ),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton(

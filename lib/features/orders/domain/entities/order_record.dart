@@ -9,6 +9,8 @@ class OrderLine {
     required this.lineTotal,
     this.isStore,
     this.isDeleted = false,
+    this.mrp,
+    this.publisher = '',
   });
 
   final String bookId;
@@ -16,6 +18,12 @@ class OrderLine {
   final double unitPrice;
   final int quantity;
   final double lineTotal;
+
+  /// List price when sold. Null on orders placed before it was kept.
+  final double? mrp;
+
+  /// Publisher when sold; empty for store books and older orders.
+  final String publisher;
 
   /// True for a My Store book, false for a My Publishings one, null if unknown.
   final bool? isStore;
