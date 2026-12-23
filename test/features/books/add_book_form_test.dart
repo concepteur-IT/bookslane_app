@@ -179,6 +179,7 @@ void main() {
     expect(draft.toJson(), {
       'name': 'The Guide',
       'subtitle': '',
+      'publisher': '',
       'sku': 'BL-0042',
       'isbn': '',
       'author': 'R. K. Narayan',

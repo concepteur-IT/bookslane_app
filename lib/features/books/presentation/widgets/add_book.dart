@@ -177,6 +177,7 @@ class _AddBookFormState extends State<AddBookForm> {
 
   final _titleController = TextEditingController();
   final _subtitleController = TextEditingController();
+  final _publisherController = TextEditingController();
   final _skuController = TextEditingController();
   final _isbnController = TextEditingController();
   final _authorController = TextEditingController();
@@ -224,6 +225,7 @@ class _AddBookFormState extends State<AddBookForm> {
 
     _titleController.text = initial.title;
     _subtitleController.text = initial.subtitle;
+    _publisherController.text = initial.publisher;
     _skuController.text = initial.sku;
     _isbnController.text = initial.isbn;
     _authorController.text = initial.author;
@@ -245,6 +247,7 @@ class _AddBookFormState extends State<AddBookForm> {
   void dispose() {
     _titleController.dispose();
     _subtitleController.dispose();
+    _publisherController.dispose();
     _skuController.dispose();
     _isbnController.dispose();
     _authorController.dispose();
@@ -392,6 +395,7 @@ class _AddBookFormState extends State<AddBookForm> {
       text('title', _titleController, found.title);
       text('subtitle', _subtitleController, found.subtitle);
       text('author', _authorController, found.author);
+      text('publisher', _publisherController, found.publisher);
       text('description', _descriptionController, found.description);
 
       final language = BookLanguage.fromCode(found.language);
@@ -426,6 +430,7 @@ class _AddBookFormState extends State<AddBookForm> {
     final draft = BookDraft(
       title: _titleController.text.trim(),
       subtitle: _subtitleController.text.trim(),
+      publisher: _publisherController.text.trim(),
       sku: _skuController.text.trim(),
       isbn: toIsbn13(_isbnController.text) ?? '',
       author: _authorController.text.trim(),
@@ -558,6 +563,21 @@ class _AddBookFormState extends State<AddBookForm> {
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.next,
             validator: (value) => _required(value, 'an author'),
+          ),
+
+          const SizedBox(height: AppSpacing.fieldGap),
+
+          // ---- Publisher ------------------------------------------------
+          const FieldLabel('Publisher'),
+          const SizedBox(height: AppSpacing.labelGap),
+          AppTextField(
+            key: const Key('book-publisher'),
+            controller: _publisherController,
+            hintText: 'Optional, e.g. Ananda Publishers',
+            prefixIcon: Icons.business_rounded,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            inputFormatters: [LengthLimitingTextInputFormatter(255)],
           ),
 
           const SizedBox(height: AppSpacing.fieldGap),

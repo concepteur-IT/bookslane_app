@@ -11,6 +11,7 @@ class BookDetail {
     required this.sku,
     this.isbn = '',
     required this.author,
+    this.publisher = '',
     required this.description,
     required this.language,
     required this.category,
@@ -32,6 +33,7 @@ class BookDetail {
   /// Canonical ISBN-13, or '' when none was entered.
   final String isbn;
   final String author;
+  final String publisher;
   final String description;
 
   /// Null when app-api's stored value doesn't match any of the form's fixed

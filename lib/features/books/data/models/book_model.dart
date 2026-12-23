@@ -24,6 +24,7 @@ class BookModel {
     required this.sku,
     this.isbn = '',
     required this.author,
+    this.publisher = '',
     required this.description,
     required this.language,
     required this.category,
@@ -47,6 +48,7 @@ class BookModel {
   final String sku;
   final String isbn;
   final String author;
+  final String publisher;
   final String description;
   final String language;
   final String category;
@@ -82,6 +84,7 @@ class BookModel {
       sku: asString(json['sku']),
       isbn: asString(json['isbn']),
       author: asString(json['author']),
+      publisher: asString(json['publisher']),
       description: asString(json['description']),
       language: asString(json['language']),
       category: asString(json['category']),
@@ -138,6 +141,7 @@ class BookModel {
     sku: sku,
     isbn: isbn,
     author: author,
+    publisher: publisher,
     description: description,
     language: BookLanguage.fromCode(language),
     category: _toCategory(),

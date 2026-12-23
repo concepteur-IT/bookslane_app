@@ -19,6 +19,7 @@ class BookDraft {
     required this.quantity,
     required this.status,
     this.subtitle = '',
+    this.publisher = '',
     this.isbn = '',
     this.description = '',
     this.discount = 0,
@@ -28,6 +29,7 @@ class BookDraft {
 
   final String title;
   final String subtitle;
+  final String publisher;
   final String sku;
 
   /// As typed or scanned (any ISBN-10/13 form); the API stores the ISBN-13.
@@ -63,6 +65,7 @@ class BookDraft {
   Map<String, dynamic> toJson() => {
     'name': title,
     'subtitle': subtitle,
+    'publisher': publisher,
     'sku': sku,
     'isbn': isbn,
     'author': author,

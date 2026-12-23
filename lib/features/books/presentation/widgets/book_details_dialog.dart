@@ -81,6 +81,10 @@ class BookDetailsDialog extends StatelessWidget {
                       _InfoRow(label: 'SKU', value: _orDash(detail.sku)),
                       _InfoRow(label: 'Author', value: _orDash(detail.author)),
                       _InfoRow(
+                        label: 'Publisher',
+                        value: _orDash(detail.publisher),
+                      ),
+                      _InfoRow(
                         label: 'Language',
                         value: detail.language?.label ?? '—',
                       ),
